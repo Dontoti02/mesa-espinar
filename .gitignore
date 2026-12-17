@@ -14,6 +14,11 @@ scratch/
 # Logs del sistema
 storage/logs/*.log
 *.log
+error_log
+
+# Caché temporal de runtime (rate limiting API y metadatos APK)
+storage/cache/*
+!storage/cache/.gitkeep
 
 # Archivos de subida de usuarios (para privacidad)
 storage/documents/*

@@ -114,13 +114,13 @@
                                     <small class="text-muted"><?= e($p['tipo_documento']) ?>: <?= e($p['numero_documento']) ?></small>
                                 </td>
                                 <td>
-                                    <div class="text-truncate fw-medium" style="max-width: 250px;" title="<?= e($p['asunto']) ?>">
-                                        <?= e($p['asunto']) ?>
+                                    <div class="text-truncate fw-medium" style="max-width: 250px;" title="<?= e(expedienteAsunto($p)) ?>">
+                                        <?= e(expedienteAsunto($p)) ?>
                                     </div>
                                 </td>
                                 <td>
                                     <span class="badge bg-light text-dark border">
-                                        <?= e($p['tipo_tramite_nombre']) ?>
+                                        <?= e(expedienteTipoDocumento($p, true)) ?>
                                     </span>
                                 </td>
                                 <td>

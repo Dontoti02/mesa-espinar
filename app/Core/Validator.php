@@ -114,6 +114,7 @@ class Validator
             'descripcion' => 'descripción',
             'folios' => 'número de folios',
             'tipo_tramite_id' => 'tipo de trámite',
+            'tipo_documento_tramite' => 'tipo de documento',
             'archivo_principal' => 'archivo principal',
             'dni' => 'DNI',
             'usuario' => 'nombre de usuario',
@@ -258,8 +259,19 @@ class Validator
     private function validateFileRequired(string $field, mixed $value, array $params): void
     {
         $file = $_FILES[$field] ?? null;
+        $label = $this->getFieldLabel($field);
         if (!$file || $file['error'] === UPLOAD_ERR_NO_FILE) {
-            $this->addError($field, "El archivo {$field} es obligatorio.");
+            $this->addError($field, "El {$label} es obligatorio.");
+            return;
+        }
+
+        if ($file['error'] !== UPLOAD_ERR_OK) {
+            $mensaje = match ((int)$file['error']) {
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => "El {$label} supera el tamaño máximo permitido por el servidor.",
+                UPLOAD_ERR_PARTIAL => "El {$label} se cargó de forma incompleta. Por favor vuelve a seleccionarlo.",
+                default => "No se pudo recibir el {$label} (código de error {$file['error']})."
+            };
+            $this->addError($field, $mensaje);
         }
     }
 
@@ -267,32 +279,65 @@ class Validator
     {
         $file = $_FILES[$field] ?? null;
         if ($file && $file['error'] === UPLOAD_ERR_OK) {
+            $allowedExts = array_map(static fn($e) => strtolower(trim($e)), $params);
             $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            if (!in_array($ext, $params)) {
-                $allowed = implode(', ', $params);
-                $this->addError($field, "El archivo debe tener una de las siguientes extensiones: {$allowed}.");
+            if (!in_array($ext, $allowedExts, true)) {
+                $allowed = strtoupper(implode(', ', $allowedExts));
+                $this->addError($field, "Formato no permitido (.{$ext}). Extensiones aceptadas: {$allowed}.");
                 return;
             }
 
-            $finfo = new \finfo(FILEINFO_MIME_TYPE);
-            $mimeType = $finfo->file($file['tmp_name']);
-            $extToMime = [
-                'pdf' => 'application/pdf',
-                'doc' => 'application/msword',
-                'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                'xls' => 'application/vnd.ms-excel',
-                'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                'jpg' => 'image/jpeg',
-                'jpeg' => 'image/jpeg',
-                'png' => 'image/png',
-                'gif' => 'image/gif',
-                'csv' => 'text/csv',
-                'txt' => 'text/plain',
-                'zip' => 'application/zip',
+            $mimeType = '';
+            if (class_exists(\finfo::class)) {
+                $finfo = new \finfo(FILEINFO_MIME_TYPE);
+                $detected = $finfo->file($file['tmp_name']);
+                if (is_string($detected)) {
+                    $mimeType = strtolower(trim($detected));
+                }
+            }
+
+            $imageMimes = [
+                'image/jpeg',
+                'image/pjpeg',
+                'image/jpg',
+                'image/x-jpeg',
+                'image/png',
+                'image/x-png',
+                'image/webp',
+                'image/gif',
             ];
-            $expectedMime = $extToMime[$ext] ?? null;
-            if ($expectedMime !== null && $mimeType !== $expectedMime) {
-                $this->addError($field, "El tipo MIME del archivo no coincide con la extensión detectada.");
+
+            $extToMimes = [
+                'pdf'  => ['application/pdf', 'application/x-pdf', 'application/acrobat'],
+                'doc'  => ['application/msword', 'application/cdfv2', 'application/vnd.ms-office', 'application/x-ole-storage'],
+                'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'application/x-zip-compressed'],
+                'xls'  => ['application/vnd.ms-excel', 'application/cdfv2', 'application/vnd.ms-office', 'application/x-ole-storage'],
+                'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/x-zip-compressed'],
+                'jpg'  => $imageMimes,
+                'jpeg' => $imageMimes,
+                'jfif' => $imageMimes,
+                'png'  => $imageMimes,
+                'webp' => $imageMimes,
+                'gif'  => $imageMimes,
+                'csv'  => ['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'],
+                'txt'  => ['text/plain'],
+                'zip'  => ['application/zip', 'application/x-zip-compressed'],
+            ];
+
+            $expectedMimes = $extToMimes[$ext] ?? null;
+            if ($expectedMimes !== null && !in_array($mimeType, $expectedMimes, true)) {
+                // Respaldo para imágenes reales cuando finfo retorna MIME genérico (ej. EXIF de cámara)
+                $esImagenValida = false;
+                if (in_array($ext, ['jpg', 'jpeg', 'jfif', 'png', 'webp', 'gif'], true)) {
+                    $imgInfo = @getimagesize($file['tmp_name']);
+                    if (is_array($imgInfo) && !empty($imgInfo['mime']) && in_array(strtolower($imgInfo['mime']), $imageMimes, true)) {
+                        $esImagenValida = true;
+                    }
+                }
+
+                if (!$esImagenValida) {
+                    $this->addError($field, "El contenido del archivo no corresponde al formato .{$ext} seleccionado.");
+                }
             }
         }
     }

@@ -119,11 +119,11 @@
                 <div class="row g-2 mb-3">
                     <div class="col-6">
                         <label class="form-label fw-semibold">Puerto</label>
-                        <input type="number" class="form-control" name="puerto" value="<?= e($smtp['puerto'] ?? 587) ?>" required>
+                        <input type="number" class="form-control" id="smtpPuertoInput" name="puerto" value="<?= e($smtp['puerto'] ?? 587) ?>" required>
                     </div>
                     <div class="col-6">
                         <label class="form-label fw-semibold">Cifrado</label>
-                        <select name="cifrado" class="form-select">
+                        <select name="cifrado" id="smtpCifradoSelect" class="form-select">
                             <option value="tls" <?= (($smtp['cifrado'] ?? 'tls') === 'tls') ? 'selected' : '' ?>>TLS (587)</option>
                             <option value="ssl" <?= (($smtp['cifrado'] ?? '') === 'ssl') ? 'selected' : '' ?>>SSL (465)</option>
                             <option value="none" <?= (($smtp['cifrado'] ?? '') === 'none') ? 'selected' : '' ?>>Sin cifrado</option>
@@ -137,8 +137,18 @@
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Contraseña SMTP</label>
-                    <input type="password" class="form-control" name="password" placeholder="Dejar en blanco para conservar actual">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <label class="form-label fw-semibold mb-1">Contraseña SMTP</label>
+                        <?php if (!empty($smtp['password'])): ?>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.7rem;">Configurada</span>
+                        <?php else: ?>
+                            <span class="badge bg-warning-subtle text-dark border border-warning-subtle" style="font-size: 0.7rem;">Sin contraseña</span>
+                        <?php endif; ?>
+                    </div>
+                    <input type="password" class="form-control" name="password" autocomplete="new-password" placeholder="Dejar en blanco para conservar actual">
+                    <small class="text-muted d-block mt-1" style="font-size: 0.74rem;">
+                        Para <strong>Gmail</strong> (<code>smtp.gmail.com</code>), activa la <em>Verificación en 2 pasos</em> y usa una <strong>Contraseña de aplicación de 16 caracteres</strong> (no la contraseña normal del correo).
+                    </small>
                 </div>
 
                 <div class="row g-2 mb-3">
@@ -168,13 +178,38 @@
         <!-- Prueba de Envío SMTP -->
         <div class="card card-custom p-3 bg-light">
             <h6 class="fw-bold small mb-2"><i class="bi bi-send-check me-1"></i> Probar Envío SMTP</h6>
-            <form action="<?= url('/configuracion/smtp/probar') ?>" method="POST">
+            <form action="<?= url('/configuracion/smtp/probar') ?>" method="POST" id="formProbarSmtp">
                 <?= csrf_field() ?>
                 <div class="input-group input-group-sm">
                     <input type="email" class="form-control" name="correo_prueba" placeholder="correo_destino@test.com" required>
-                    <button class="btn btn-outline-primary" type="submit">Enviar Test</button>
+                    <button class="btn btn-outline-primary" type="submit" id="btnProbarSmtp">Enviar Test</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const cifradoSelect = document.getElementById('smtpCifradoSelect');
+        const puertoInput = document.getElementById('smtpPuertoInput');
+        if (cifradoSelect && puertoInput) {
+            cifradoSelect.addEventListener('change', () => {
+                if (cifradoSelect.value === 'tls' && (puertoInput.value === '465' || puertoInput.value === '25' || !puertoInput.value)) {
+                    puertoInput.value = '587';
+                } else if (cifradoSelect.value === 'ssl' && (puertoInput.value === '587' || puertoInput.value === '25' || !puertoInput.value)) {
+                    puertoInput.value = '465';
+                }
+            });
+        }
+
+        const formProbar = document.getElementById('formProbarSmtp');
+        const btnProbar = document.getElementById('btnProbarSmtp');
+        if (formProbar && btnProbar) {
+            formProbar.addEventListener('submit', () => {
+                btnProbar.disabled = true;
+                btnProbar.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Enviando...';
+            });
+        }
+    });
+</script>

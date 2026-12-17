@@ -1,6 +1,7 @@
 <?php
 $validationErrors = \App\Core\Session::get('_validation_errors', []);
 \App\Core\Session::remove('_validation_errors');
+$tipoDocIdentidadOld = old('tipo_documento', 'DNI');
 ?>
 
 <div class="mb-4">
@@ -31,26 +32,32 @@ $validationErrors = \App\Core\Session::get('_validation_errors', []);
             <div class="col-6 col-md-3">
                 <label class="form-label fw-semibold">Tipo Doc. <span class="text-danger">*</span></label>
                 <select name="tipo_documento" id="tipoDocSelect" class="form-select" required>
-                    <option value="DNI">DNI</option>
-                    <option value="CE">Carné de Extranjería</option>
-                    <option value="RUC">RUC</option>
-                    <option value="PASAPORTE">Pasaporte</option>
+                    <option value="DNI" <?= ($tipoDocIdentidadOld === 'DNI') ? 'selected' : '' ?>>DNI</option>
+                    <option value="CE" <?= ($tipoDocIdentidadOld === 'CE') ? 'selected' : '' ?>>Carné de Extranjería</option>
+                    <option value="RUC" <?= ($tipoDocIdentidadOld === 'RUC') ? 'selected' : '' ?>>RUC</option>
+                    <option value="PASAPORTE" <?= ($tipoDocIdentidadOld === 'PASAPORTE') ? 'selected' : '' ?>>Pasaporte</option>
                 </select>
             </div>
 
             <div class="col-6 col-md-5">
                 <label class="form-label fw-semibold">Número de Documento <span class="text-danger">*</span></label>
-                <input type="text" 
-                       class="form-control <?= isset($validationErrors['numero_documento']) ? 'is-invalid' : '' ?>" 
-                       name="numero_documento" 
-                       id="numDocInput"
-                       maxlength="20"
-                       value="<?= e(old('numero_documento')) ?>" 
-                       placeholder="Ej. 70123456"
-                       required>
-                <?php if (isset($validationErrors['numero_documento'])): ?>
-                    <div class="invalid-feedback"><?= e($validationErrors['numero_documento'][0]) ?></div>
-                <?php endif; ?>
+                <div class="input-group has-validation">
+                    <input type="text" 
+                           class="form-control <?= isset($validationErrors['numero_documento']) ? 'is-invalid' : '' ?>" 
+                           name="numero_documento" 
+                           id="numDocInput"
+                           maxlength="20"
+                           value="<?= e(old('numero_documento')) ?>" 
+                           placeholder="Ej. 70123456"
+                           required>
+                    <button type="button" class="btn btn-outline-primary" id="btnBuscarDoc" title="Buscar datos registrados con este documento">
+                        <i class="bi bi-search"></i>
+                    </button>
+                    <?php if (isset($validationErrors['numero_documento'])): ?>
+                        <div class="invalid-feedback"><?= e($validationErrors['numero_documento'][0]) ?></div>
+                    <?php endif; ?>
+                </div>
+                <div id="estadoBusquedaDoc" class="small mt-1"></div>
             </div>
         </div>
 
@@ -91,6 +98,7 @@ $validationErrors = \App\Core\Session::get('_validation_errors', []);
                 <label class="form-label fw-semibold">Correo Electrónico <span class="text-danger">*</span></label>
                 <input type="email" 
                        class="form-control <?= isset($validationErrors['correo']) ? 'is-invalid' : '' ?>" 
+                       id="correoInput"
                        name="correo" 
                        value="<?= e(old('correo')) ?>" 
                        required>
@@ -102,6 +110,7 @@ $validationErrors = \App\Core\Session::get('_validation_errors', []);
                 <label class="form-label fw-semibold">Teléfono / Celular</label>
                 <input type="tel" 
                        class="form-control <?= isset($validationErrors['telefono']) ? 'is-invalid' : '' ?>" 
+                       id="inputTelefono"
                        name="telefono" 
                        inputmode="numeric"
                        pattern="[0-9]{6,15}"
@@ -117,7 +126,7 @@ $validationErrors = \App\Core\Session::get('_validation_errors', []);
             </div>
             <div class="col-12 col-md-4">
                 <label class="form-label fw-semibold">Dirección</label>
-                <input type="text" class="form-control" name="direccion" value="<?= e(old('direccion')) ?>" placeholder="Ciudad, calle, número">
+                <input type="text" class="form-control" id="direccionInput" name="direccion" value="<?= e(old('direccion')) ?>" placeholder="Ciudad, calle, número">
             </div>
         </div>
 
@@ -179,22 +188,25 @@ $validationErrors = \App\Core\Session::get('_validation_errors', []);
 
         <div class="row g-3 mb-4">
             <div class="col-12 col-md-6">
-                <label class="form-label fw-semibold">Documento Principal (FUT / Carta / Solicitud) <span class="text-danger">*</span></label>
+                <label class="form-label fw-semibold">Documento Principal (FUT / Oficio / Carta / Informe) <span class="text-danger">*</span></label>
                 <input type="file" 
                        class="form-control <?= isset($validationErrors['archivo_principal']) ? 'is-invalid' : '' ?>" 
+                       id="inputArchivoPrincipal"
                        name="archivo_principal" 
-                       accept=".pdf,.doc,.docx,.jpg,.png" 
+                       accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp" 
                        required>
-                <small class="text-muted d-block mt-1">Formatos admitidos: PDF, DOCX, JPG, PNG (Máx. 25 MB).</small>
+                <small class="text-muted d-block mt-1">Formatos admitidos: PDF, Word (DOC/DOCX), Excel (XLS/XLSX) e imágenes (JPG, JPEG, PNG, WEBP). Máx. 25 MB.</small>
                 <?php if (isset($validationErrors['archivo_principal'])): ?>
                     <div class="invalid-feedback"><?= e($validationErrors['archivo_principal'][0]) ?></div>
                 <?php endif; ?>
+                <div id="previewArchivoPrincipal" class="mt-2" style="display: none;"></div>
+                <div id="alertaErrorPrincipal" class="alert alert-danger py-1 px-2 small mt-2" style="display: none;"></div>
             </div>
 
             <div class="col-12 col-md-6">
                 <label class="form-label fw-semibold">Documentos Anexos (Opcional)</label>
-                <input type="file" class="form-control" id="inputAnexos" name="anexos[]" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png">
-                <small class="text-muted d-block mt-1">Puedes adjuntar boletas de notas, recibos de pago u otros sustentos (Máx. 25 MB por archivo).</small>
+                <input type="file" class="form-control" id="inputAnexos" name="anexos[]" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp">
+                <small class="text-muted d-block mt-1">Puedes adjuntar boletas, recibos de pago, DNI escaneado o fotos (PDF, Word, Excel, JPG, JPEG, PNG, WEBP; máx. 25 MB por archivo).</small>
                 
                 <!-- Lista visual interactiva de documentos adjuntos seleccionados -->
                 <div id="contenedorListaAnexos" class="mt-2" style="display: none;">
@@ -230,8 +242,15 @@ $validationErrors = \App\Core\Session::get('_validation_errors', []);
         const campoJuridica = document.getElementById('campoPersonaJuridica');
         const tipoDocSelect = document.getElementById('tipoDocSelect');
         const numDocInput = document.getElementById('numDocInput');
+        const btnBuscarDoc = document.getElementById('btnBuscarDoc');
+        const estadoBusquedaDoc = document.getElementById('estadoBusquedaDoc');
         const nombresInput = document.getElementById('nombresInput');
+        const apellidosInput = document.getElementById('apellidosInput');
         const razonSocialInput = document.getElementById('razonSocialInput');
+        const correoInput = document.getElementById('correoInput');
+        const telefonoInput = document.getElementById('inputTelefono');
+        const direccionInput = document.getElementById('direccionInput');
+        const csrfInput = document.querySelector('input[name="_csrf_token"]');
 
         function actualizarTipoDoc() {
             if (tipoDocSelect.value === 'DNI') {
@@ -249,78 +268,359 @@ $validationErrors = \App\Core\Session::get('_validation_errors', []);
             }
         }
 
-        tipoDocSelect.addEventListener('change', actualizarTipoDoc);
+        function togglePersona(preservarDatos = false) {
+            if (tipoPersonaSelect.value === 'JURIDICA') {
+                camposNatural.style.display = 'none';
+                campoJuridica.style.display = 'block';
+                if (!preservarDatos) {
+                    tipoDocSelect.value = 'RUC';
+                    if (!nombresInput.value.trim()) {
+                        nombresInput.value = 'Representante';
+                    }
+                }
+            } else {
+                camposNatural.style.display = 'flex';
+                campoJuridica.style.display = 'none';
+                if (!preservarDatos) {
+                    if (tipoDocSelect.value === 'RUC') {
+                        tipoDocSelect.value = 'DNI';
+                    }
+                    if (nombresInput.value === 'Representante') {
+                        nombresInput.value = '';
+                    }
+                }
+            }
+            actualizarTipoDoc();
+        }
+
+        // Autocompletado de datos del solicitante por DNI / documento
+        let lookupTimer = null;
+        let lookupAbort = null;
+        let ultimoDocConsultado = null;
+        let ultimoDocAutocompletado = null;
+        let datosAutocompletados = false;
+
+        function limpiarDatosAutocompletados() {
+            if (!datosAutocompletados) return;
+            if (tipoPersonaSelect.value === 'JURIDICA') {
+                nombresInput.value = 'Representante';
+                if (razonSocialInput) razonSocialInput.value = '';
+            } else {
+                nombresInput.value = '';
+                if (apellidosInput) apellidosInput.value = '';
+            }
+            if (correoInput) correoInput.value = '';
+            if (telefonoInput) telefonoInput.value = '';
+            if (direccionInput) direccionInput.value = '';
+            datosAutocompletados = false;
+            ultimoDocAutocompletado = null;
+        }
+
+        function resaltarCampo(el) {
+            if (!el || !el.value) return;
+            el.classList.add('border-success');
+            setTimeout(() => el.classList.remove('border-success'), 1600);
+        }
+
+        function mostrarEstadoBusqueda(html, clase = 'text-muted') {
+            if (!estadoBusquedaDoc) return;
+            estadoBusquedaDoc.className = 'small mt-1 ' + clase;
+            estadoBusquedaDoc.innerHTML = html;
+        }
+
+        function documentoListoParaBuscar(tipo, numero) {
+            if (tipo === 'DNI') return /^\d{8}$/.test(numero);
+            if (tipo === 'RUC') return /^\d{11}$/.test(numero);
+            return /^[A-Za-z0-9\-]{6,20}$/.test(numero);
+        }
+
+        async function buscarDatosSolicitante(forzar = false) {
+            const tipo = (tipoDocSelect.value || 'DNI').toUpperCase();
+            const numero = (numDocInput.value || '').trim();
+            const clave = tipo + ':' + numero;
+
+            if (!documentoListoParaBuscar(tipo, numero)) {
+                if (forzar) {
+                    const msg = tipo === 'DNI'
+                        ? 'Ingresa los 8 dígitos del DNI para buscar datos registrados.'
+                        : (tipo === 'RUC' ? 'Ingresa los 11 dígitos del RUC para buscar.' : 'Ingresa al menos 6 caracteres del documento.');
+                    mostrarEstadoBusqueda('<i class="bi bi-info-circle me-1"></i> ' + msg, 'text-muted');
+                }
+                return;
+            }
+
+            if (!forzar && ultimoDocConsultado === clave) {
+                return;
+            }
+            ultimoDocConsultado = clave;
+
+            if (lookupAbort) {
+                lookupAbort.abort();
+            }
+            lookupAbort = new AbortController();
+
+            mostrarEstadoBusqueda('<span class="spinner-border spinner-border-sm me-1" role="status"></span> Buscando datos registrados...', 'text-primary');
+            if (btnBuscarDoc) btnBuscarDoc.disabled = true;
+
+            try {
+                const formData = new FormData();
+                formData.append('tipo_documento', tipo);
+                formData.append('numero_documento', numero);
+                if (csrfInput && csrfInput.value) {
+                    formData.append('_csrf_token', csrfInput.value);
+                }
+
+                const resp = await fetch('<?= url('/tramite/buscar-solicitante') ?>', {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        ...(csrfInput && csrfInput.value ? { 'X-CSRF-TOKEN': csrfInput.value } : {})
+                    },
+                    body: formData,
+                    signal: lookupAbort.signal
+                });
+
+                const data = await resp.json();
+
+                if (!resp.ok) {
+                    mostrarEstadoBusqueda('<i class="bi bi-exclamation-circle me-1"></i> ' + (data.error || 'No se pudo consultar en este momento.'), 'text-warning');
+                    return;
+                }
+
+                if (data.found && data.solicitante) {
+                    const s = data.solicitante;
+                    if (s.tipo_persona === 'JURIDICA' || s.tipo_persona === 'NATURAL') {
+                        tipoPersonaSelect.value = s.tipo_persona;
+                        togglePersona(true);
+                    }
+
+                    if (tipoPersonaSelect.value === 'JURIDICA') {
+                        if (razonSocialInput) {
+                            razonSocialInput.value = s.razon_social || '';
+                            resaltarCampo(razonSocialInput);
+                        }
+                        nombresInput.value = s.nombres || 'Representante';
+                    } else {
+                        nombresInput.value = s.nombres || '';
+                        resaltarCampo(nombresInput);
+                        if (apellidosInput) {
+                            apellidosInput.value = s.apellidos || '';
+                            resaltarCampo(apellidosInput);
+                        }
+                    }
+
+                    if (correoInput) {
+                        correoInput.value = s.correo || '';
+                        resaltarCampo(correoInput);
+                    }
+                    if (telefonoInput) {
+                        telefonoInput.value = (s.telefono || '').replace(/\D/g, '');
+                        resaltarCampo(telefonoInput);
+                    }
+                    if (direccionInput) {
+                        direccionInput.value = s.direccion || '';
+                        resaltarCampo(direccionInput);
+                    }
+
+                    datosAutocompletados = true;
+                    ultimoDocAutocompletado = clave;
+                    mostrarEstadoBusqueda('<i class="bi bi-check-circle-fill me-1"></i> Datos encontrados y completados automáticamente.', 'text-success fw-medium');
+                } else {
+                    if (ultimoDocAutocompletado && ultimoDocAutocompletado !== clave) {
+                        limpiarDatosAutocompletados();
+                    }
+                    mostrarEstadoBusqueda('<i class="bi bi-info-circle me-1"></i> No hay trámites previos con este documento.', 'text-muted');
+                }
+            } catch (err) {
+                if (err.name !== 'AbortError') {
+                    mostrarEstadoBusqueda('', 'text-muted');
+                }
+            } finally {
+                if (btnBuscarDoc) btnBuscarDoc.disabled = false;
+            }
+        }
+
+        tipoDocSelect.addEventListener('change', () => {
+            actualizarTipoDoc();
+            ultimoDocConsultado = null;
+            if (datosAutocompletados) {
+                limpiarDatosAutocompletados();
+            }
+            mostrarEstadoBusqueda('', 'text-muted');
+            if (numDocInput && (tipoDocSelect.value === 'DNI' || tipoDocSelect.value === 'RUC')) {
+                numDocInput.value = numDocInput.value.replace(/\D/g, '').slice(0, numDocInput.maxLength);
+            }
+        });
 
         if (numDocInput) {
             numDocInput.addEventListener('input', function() {
                 if (tipoDocSelect.value === 'DNI' || tipoDocSelect.value === 'RUC') {
                     this.value = this.value.replace(/\D/g, '');
                 }
+
+                const tipo = (tipoDocSelect.value || 'DNI').toUpperCase();
+                const numero = this.value.trim();
+                const clave = tipo + ':' + numero;
+
+                if (ultimoDocAutocompletado && ultimoDocAutocompletado !== clave) {
+                    limpiarDatosAutocompletados();
+                }
+
+                if (lookupTimer) clearTimeout(lookupTimer);
+
+                if (tipo === 'DNI' || tipo === 'RUC') {
+                    if (documentoListoParaBuscar(tipo, numero)) {
+                        lookupTimer = setTimeout(() => buscarDatosSolicitante(false), 250);
+                    } else {
+                        ultimoDocConsultado = null;
+                        mostrarEstadoBusqueda('', 'text-muted');
+                    }
+                }
+            });
+
+            numDocInput.addEventListener('blur', () => {
+                const tipo = (tipoDocSelect.value || 'DNI').toUpperCase();
+                const numero = numDocInput.value.trim();
+                if (documentoListoParaBuscar(tipo, numero)) {
+                    buscarDatosSolicitante(false);
+                }
             });
         }
 
-        function togglePersona() {
-            if (tipoPersonaSelect.value === 'JURIDICA') {
-                camposNatural.style.display = 'none';
-                campoJuridica.style.display = 'block';
-                tipoDocSelect.value = 'RUC';
-                nombresInput.value = 'Representante';
-            } else {
-                camposNatural.style.display = 'flex';
-                campoJuridica.style.display = 'none';
-                if (tipoDocSelect.value === 'RUC') {
-                    tipoDocSelect.value = 'DNI';
-                }
-                if (nombresInput.value === 'Representante') {
-                    nombresInput.value = '';
-                }
-            }
-            actualizarTipoDoc();
+        if (btnBuscarDoc) {
+            btnBuscarDoc.addEventListener('click', () => buscarDatosSolicitante(true));
         }
 
-        tipoPersonaSelect.addEventListener('change', togglePersona);
-        togglePersona();
+        tipoPersonaSelect.addEventListener('change', () => {
+            ultimoDocConsultado = null;
+            if (datosAutocompletados) {
+                limpiarDatosAutocompletados();
+            }
+            mostrarEstadoBusqueda('', 'text-muted');
+            togglePersona(false);
+        });
+        togglePersona(true);
+        if (tipoPersonaSelect.value === 'JURIDICA' && !nombresInput.value.trim()) {
+            nombresInput.value = 'Representante';
+        }
 
-        // Gestión de archivos adjuntos con DataTransfer (Observación 2)
+        // Gestión de archivos adjuntos con DataTransfer y vista previa de documento principal
+        const inputPrincipal = document.getElementById('inputArchivoPrincipal');
+        const previewPrincipal = document.getElementById('previewArchivoPrincipal');
+        const errorPrincipal = document.getElementById('alertaErrorPrincipal');
         const inputAnexos = document.getElementById('inputAnexos');
         const contAnexos = document.getElementById('contenedorListaAnexos');
         const listAnexos = document.getElementById('listaVisualAnexos');
         const countSpan = document.getElementById('contadorAnexos');
         const errorAnexos = document.getElementById('alertaErrorAnexos');
         const btnLimpiar = document.getElementById('btnLimpiarAnexos');
+        const maxMbArchivo = 25;
+        const extsValidas = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'jfif', 'png', 'webp'];
+        const extsImagen = ['jpg', 'jpeg', 'jfif', 'png', 'webp'];
+
+        function formatTamano(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const unidades = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + unidades[i];
+        }
+
+        function getIconoExt(ext) {
+            switch(ext) {
+                case 'pdf': return { icon: 'bi-file-earmark-pdf-fill', color: 'danger' };
+                case 'doc':
+                case 'docx': return { icon: 'bi-file-earmark-word-fill', color: 'primary' };
+                case 'xls':
+                case 'xlsx': return { icon: 'bi-file-earmark-excel-fill', color: 'success' };
+                case 'jpg':
+                case 'jpeg':
+                case 'jfif':
+                case 'png':
+                case 'webp': return { icon: 'bi-file-earmark-image-fill', color: 'info' };
+                default: return { icon: 'bi-file-earmark-fill', color: 'secondary' };
+            }
+        }
+
+        function escapeTexto(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        if (inputPrincipal && previewPrincipal && errorPrincipal) {
+            let principalPreviewUrl = null;
+            inputPrincipal.addEventListener('change', function() {
+                errorPrincipal.style.display = 'none';
+                errorPrincipal.textContent = '';
+                previewPrincipal.style.display = 'none';
+                previewPrincipal.innerHTML = '';
+                if (principalPreviewUrl) {
+                    URL.revokeObjectURL(principalPreviewUrl);
+                    principalPreviewUrl = null;
+                }
+
+                const file = this.files && this.files[0];
+                if (!file) return;
+
+                const ext = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
+                if (!extsValidas.includes(ext)) {
+                    errorPrincipal.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i> Formato .${escapeTexto(ext || 'desconocido')} no permitido. Usa PDF, Word, Excel o imágenes JPG, JPEG, PNG o WEBP.`;
+                    errorPrincipal.style.display = 'block';
+                    this.value = '';
+                    return;
+                }
+                if (file.size > maxMbArchivo * 1024 * 1024) {
+                    errorPrincipal.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i> "${escapeTexto(file.name)}" supera el tamaño máximo de ${maxMbArchivo} MB.`;
+                    errorPrincipal.style.display = 'block';
+                    this.value = '';
+                    return;
+                }
+
+                const icono = getIconoExt(ext);
+                const peso = formatTamano(file.size);
+                let thumbHtml = `<i class="bi ${icono.icon} text-${icono.color} fs-4 flex-shrink-0"></i>`;
+                if (extsImagen.includes(ext)) {
+                    principalPreviewUrl = URL.createObjectURL(file);
+                    thumbHtml = `<img src="${principalPreviewUrl}" alt="Vista previa" class="rounded border flex-shrink-0" style="width: 42px; height: 42px; object-fit: cover;">`;
+                }
+
+                previewPrincipal.innerHTML = `
+                    <div class="p-2 border rounded bg-white d-flex align-items-center justify-content-between gap-2 shadow-sm">
+                        <div class="d-flex align-items-center gap-2 text-truncate" style="min-width: 0;">
+                            ${thumbHtml}
+                            <div class="text-truncate">
+                                <div class="fw-semibold text-truncate text-dark small" title="${escapeTexto(file.name)}">${escapeTexto(file.name)}</div>
+                                <small class="text-muted" style="font-size: 0.72rem;">
+                                    <span class="badge bg-light text-dark border me-1">${ext.toUpperCase()}</span> ${peso}
+                                </small>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-outline-danger btn-sm px-2 py-1 flex-shrink-0" id="btnQuitarPrincipal" title="Quitar archivo">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                `;
+                previewPrincipal.style.display = 'block';
+
+                const btnQuitar = document.getElementById('btnQuitarPrincipal');
+                if (btnQuitar) {
+                    btnQuitar.addEventListener('click', () => {
+                        inputPrincipal.value = '';
+                        previewPrincipal.style.display = 'none';
+                        previewPrincipal.innerHTML = '';
+                        if (principalPreviewUrl) {
+                            URL.revokeObjectURL(principalPreviewUrl);
+                            principalPreviewUrl = null;
+                        }
+                    });
+                }
+            });
+        }
 
         if (inputAnexos && contAnexos && listAnexos) {
             let dtAnexos = new DataTransfer();
-            const maxMbAnexo = 25;
-            const extsValidas = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png'];
-
-            function formatTamano(bytes) {
-                if (bytes === 0) return '0 B';
-                const k = 1024;
-                const unidades = ['B', 'KB', 'MB', 'GB'];
-                const i = Math.floor(Math.log(bytes) / Math.log(k));
-                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + unidades[i];
-            }
-
-            function getIconoExt(ext) {
-                switch(ext) {
-                    case 'pdf': return { icon: 'bi-file-earmark-pdf-fill', color: 'danger' };
-                    case 'doc':
-                    case 'docx': return { icon: 'bi-file-earmark-word-fill', color: 'primary' };
-                    case 'xls':
-                    case 'xlsx': return { icon: 'bi-file-earmark-excel-fill', color: 'success' };
-                    case 'jpg':
-                    case 'jpeg':
-                    case 'png': return { icon: 'bi-file-earmark-image-fill', color: 'info' };
-                    default: return { icon: 'bi-file-earmark-fill', color: 'secondary' };
-                }
-            }
-
-            function escapeTexto(str) {
-                const div = document.createElement('div');
-                div.textContent = str;
-                return div.innerHTML;
-            }
+            const maxMbAnexo = maxMbArchivo;
 
             function refrescarListaAnexos() {
                 listAnexos.innerHTML = '';
@@ -421,3 +721,4 @@ $validationErrors = \App\Core\Session::get('_validation_errors', []);
         }
     });
 </script>
+<?php \App\Core\Session::remove('_old_inputs'); ?>

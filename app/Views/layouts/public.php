@@ -91,9 +91,33 @@
         }
         .public-footer {
             background: #0f172a;
-            color: #94a3b8;
+            color: #cbd5e1;
             padding: 40px 0 20px;
             margin-top: auto;
+        }
+        .public-footer .footer-link {
+            color: #e2e8f0;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: color 0.15s ease, padding-left 0.15s ease;
+        }
+        .public-footer .footer-link:hover,
+        .public-footer .footer-link:focus {
+            color: #ffffff;
+            text-decoration: underline;
+            padding-left: 3px;
+        }
+        .public-footer .footer-link i {
+            color: var(--secondary, #F59E0B);
+            font-size: 0.75rem;
+        }
+        .public-footer .footer-divider {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+        }
+        .public-footer .footer-copyright {
+            color: #cbd5e1;
         }
     </style>
 </head>
@@ -166,7 +190,7 @@
     <!-- FOOTER PÚBLICO -->
     <footer class="public-footer">
         <div class="container">
-            <div class="row g-4 pb-4 border-bottom border-secondary border-opacity-25">
+            <div class="row g-4 pb-4 footer-divider">
                 <div class="col-12 col-md-5">
                     <?php if (!empty($logoPath)): ?>
                         <div class="mb-3">
@@ -174,28 +198,48 @@
                         </div>
                     <?php endif; ?>
                     <h6 class="text-white fw-bold mb-2"><?= e(config('institucion_nombre', 'IESTP ESPINAR')) ?></h6>
-                    <p class="small mb-3"><?= e(config('institucion_direccion', 'Espinar, Cusco, Perú')) ?></p>
-                    <div class="small">
+                    <p class="small mb-3" style="color: #cbd5e1;"><?= e(config('institucion_direccion', 'Espinar, Cusco, Perú')) ?></p>
+                    <div class="small" style="color: #e2e8f0;">
                         <div class="mb-1"><i class="bi bi-clock me-2 text-warning"></i>Horario de Atención: <?= e(config('institucion_horario', 'Lunes a Viernes 08:00 AM - 04:30 PM')) ?></div>
                         <div><i class="bi bi-envelope me-2 text-warning"></i><?= e(config('institucion_correo', 'mesadepartes@iestpespinar.edu.pe')) ?></div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <h6 class="text-white fw-bold mb-2">Servicios en Línea</h6>
-                    <ul class="list-unstyled small">
-                        <li class="mb-1"><a href="<?= url('/tramite') ?>" class="text-decoration-none text-muted hover-white">Presentación de Documentos</a></li>
-                        <li class="mb-1"><a href="<?= url('/consulta') ?>" class="text-decoration-none text-muted hover-white">Seguimiento de Expedientes</a></li>
-                        <li class="mb-1"><a href="<?= url('/login') ?>" class="text-decoration-none text-muted hover-white">Acceso para Funcionarios</a></li>
+                    <h6 class="text-white fw-bold mb-3">Servicios en Línea</h6>
+                    <ul class="list-unstyled small mb-0">
+                        <li class="mb-2">
+                            <a href="<?= url('/tramite') ?>" class="footer-link">
+                                <i class="bi bi-chevron-right"></i> Presentación de Documentos
+                            </a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="<?= url('/consulta') ?>" class="footer-link">
+                                <i class="bi bi-chevron-right"></i> Seguimiento de Expedientes
+                            </a>
+                        </li>
+                        <li class="mb-2">
+                            <a href="<?= url('/login') ?>" class="footer-link">
+                                <i class="bi bi-chevron-right"></i> Acceso para Funcionarios
+                            </a>
+                        </li>
+                        <?php $footerAndroidApp = androidAppInfo(); ?>
+                        <?php if ($footerAndroidApp): ?>
+                            <li class="mb-2">
+                                <a href="<?= e($footerAndroidApp['download_url']) ?>" class="footer-link">
+                                    <i class="bi bi-android2"></i> App Móvil (Solo Android)
+                                </a>
+                            </li>
+                        <?php endif; ?>
                     </ul>
                 </div>
                 <div class="col-6 col-md-4 text-md-end">
                     <div class="badge px-3 py-2 text-white mb-2" style="background-color: var(--primary, #0B4F8A);">
                         Trámite Documentario Virtual
                     </div>
-                    <p class="small mb-0">Sistema oficial seguro con verificación por código de seguimiento.</p>
+                    <p class="small mb-0" style="color: #e2e8f0;">Sistema oficial seguro con verificación por código de seguimiento.</p>
                 </div>
             </div>
-            <div class="pt-3 text-center small text-muted">
+            <div class="pt-3 text-center small footer-copyright">
                 &copy; <?= date('Y') ?> <?= e(config('institucion_sigla', 'IESTP ESPINAR')) ?>. Todos los derechos reservados.
             </div>
         </div>

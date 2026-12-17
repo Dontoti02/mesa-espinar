@@ -1,0 +1,88 @@
+<?php
+
+/**
+ * Catálogo público de Tipos de Documento reales que ingresan por Mesa de Partes Virtual.
+ * Se gestiona desde código para no alterar los registros históricos ni la tabla tipos_tramite en producción.
+ */
+return [
+    [
+        'codigo' => 'FUT',
+        'tag' => 'FUT',
+        'nombre' => 'FUT (Formato Único de Trámite)',
+        'nombre_corto' => 'FUT',
+        'descripcion' => 'Formato oficial para solicitudes académicas y administrativas de estudiantes, egresados y ciudadanos.',
+        'requisitos' => 'Adjunta el FUT debidamente llenado y firmado, acompañado de los documentos de sustento según el asunto de tu solicitud.',
+        'icono' => 'bi-file-earmark-text-fill',
+        'destacado' => true,
+    ],
+    [
+        'codigo' => 'SOLICITUD',
+        'tag' => 'SOLICITUD',
+        'nombre' => 'Solicitud',
+        'nombre_corto' => 'Solicitud',
+        'descripcion' => 'Petición formal dirigida a la institución (por ejemplo: constancias, certificados, licencias u otros pedidos).',
+        'requisitos' => 'Presenta tu solicitud firmada detallando claramente el pedido en el asunto y adjunta los sustentos correspondientes.',
+        'icono' => 'bi-file-earmark-richtext-fill',
+        'destacado' => true,
+    ],
+    [
+        'codigo' => 'OFICIO',
+        'tag' => 'OFICIO',
+        'nombre' => 'Oficio',
+        'nombre_corto' => 'Oficio',
+        'descripcion' => 'Comunicación oficial remitida por entidades públicas, instituciones educativas u organizaciones externas.',
+        'requisitos' => 'Adjunta el oficio membretado y firmado por la autoridad o representante de la entidad remitente.',
+        'icono' => 'bi-building-fill-check',
+        'destacado' => true,
+    ],
+    [
+        'codigo' => 'CARTA',
+        'tag' => 'CARTA',
+        'nombre' => 'Carta',
+        'nombre_corto' => 'Carta',
+        'descripcion' => 'Comunicación formal presentada por ciudadanos, empresas privadas, proveedores o representantes.',
+        'requisitos' => 'Adjunta la carta redactada y firmada con tus datos de contacto y los anexos pertinentes.',
+        'icono' => 'bi-envelope-paper-fill',
+        'destacado' => true,
+    ],
+    [
+        'codigo' => 'INFORME',
+        'tag' => 'INFORME',
+        'nombre' => 'Informe',
+        'nombre_corto' => 'Informe',
+        'descripcion' => 'Documento técnico o administrativo para presentar reportes, prácticas preprofesionales, resultados o descargos.',
+        'requisitos' => 'Adjunta el informe debidamente suscrito junto con las evidencias o anexos de respaldo.',
+        'icono' => 'bi-clipboard2-data-fill',
+        'destacado' => true,
+    ],
+    [
+        'codigo' => 'MEMORANDUM',
+        'tag' => 'MEMORÁNDUM',
+        'nombre' => 'Memorándum',
+        'nombre_corto' => 'Memorándum',
+        'descripcion' => 'Comunicación administrativa directa para coordinaciones, disposiciones o requerimientos formales.',
+        'requisitos' => 'Adjunta el memorándum numerado y firmado con los documentos de referencia si corresponde.',
+        'icono' => 'bi-journal-text',
+        'destacado' => true,
+    ],
+    [
+        'codigo' => 'RESOLUCION',
+        'tag' => 'RESOLUCIÓN',
+        'nombre' => 'Resolución',
+        'nombre_corto' => 'Resolución',
+        'descripcion' => 'Documento resolutivo emitido por una autoridad o entidad para conocimiento o trámite institucional.',
+        'requisitos' => 'Adjunta copia legible de la resolución y la documentación complementaria correspondiente.',
+        'icono' => 'bi-award-fill',
+        'destacado' => false,
+    ],
+    [
+        'codigo' => 'OTRO',
+        'tag' => 'OTRO DOCUMENTO',
+        'nombre' => 'Otro Documento',
+        'nombre_corto' => 'Otro Documento',
+        'descripcion' => 'Otros documentos formales que ingresan por Mesa de Partes y no están en las categorías anteriores.',
+        'requisitos' => 'Adjunta el documento legible e indica con claridad su denominación y motivo en el asunto.',
+        'icono' => 'bi-file-earmark-plus-fill',
+        'destacado' => false,
+    ],
+];

@@ -25,24 +25,70 @@
         }
         body {
             font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-            background: linear-gradient(135deg, var(--bg-main, #f8fafc) 0%, #e2e8f0 100%);
+            background: linear-gradient(135deg, var(--bg-main, #f1f5f9) 0%, #e2e8f0 100%);
             color: var(--text-main, #1e293b);
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 24px;
+            padding: 20px;
         }
         .auth-container {
             width: 100%;
-            max-width: 440px;
+            max-width: 980px;
         }
         .auth-card {
             background: #ffffff;
-            border-radius: 20px;
-            padding: 40px 32px;
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-            border: 1px solid rgba(226, 232, 240, 0.8);
+            border-radius: 22px;
+            overflow: hidden;
+            box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.14), 0 10px 20px -8px rgba(15, 23, 42, 0.06);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+        }
+        .auth-photo-panel {
+            position: relative;
+            min-height: 100%;
+            background-color: #0f172a;
+            overflow: hidden;
+        }
+        .auth-photo-panel img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center 58%;
+            display: block;
+        }
+        .auth-photo-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                to top,
+                rgba(15, 23, 42, 0.88) 0%,
+                rgba(15, 23, 42, 0.42) 38%,
+                rgba(15, 23, 42, 0.06) 72%,
+                rgba(15, 23, 42, 0.02) 100%
+            );
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 28px 30px;
+            color: #ffffff;
+        }
+        .auth-form-panel {
+            padding: 36px 34px;
+        }
+        @media (max-width: 991.98px) {
+            .auth-container {
+                max-width: 480px;
+            }
+            .auth-photo-panel {
+                height: 195px;
+            }
+            .auth-photo-overlay {
+                padding: 16px 20px;
+            }
+            .auth-form-panel {
+                padding: 28px 24px;
+            }
         }
         .auth-logo {
             max-height: 64px;

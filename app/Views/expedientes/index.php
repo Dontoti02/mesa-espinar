@@ -145,11 +145,11 @@
                                 </small>
                             </td>
                             <td>
-                                <div class="text-truncate fw-medium text-dark" style="max-width: 280px;" title="<?= e($exp['asunto']) ?>">
-                                    <?= e($exp['asunto']) ?>
+                                <div class="text-truncate fw-medium text-dark" style="max-width: 280px;" title="<?= e(expedienteAsunto($exp)) ?>">
+                                    <?= e(expedienteAsunto($exp)) ?>
                                 </div>
                                 <span class="badge bg-light text-secondary border mt-1" style="font-size: 0.72rem;">
-                                    <?= e($exp['tipo_tramite_nombre']) ?>
+                                    <?= e(expedienteTipoDocumento($exp, true)) ?>
                                 </span>
                             </td>
                             <td>

@@ -165,8 +165,8 @@
         <div class="border rounded p-3 mb-4">
             <div class="row g-2 mb-2">
                 <div class="col-8">
-                    <div class="info-label">TIPO DE TRÁMITE</div>
-                    <div class="info-value"><?= e($expediente['tipo_tramite_nombre']) ?></div>
+                    <div class="info-label">TIPO DE DOCUMENTO / TRÁMITE</div>
+                    <div class="info-value"><?= e(expedienteTipoDocumento($expediente)) ?></div>
                 </div>
                 <div class="col-4">
                     <div class="info-label">Nº DE FOLIOS</div>
@@ -175,7 +175,7 @@
             </div>
             <div class="mb-2">
                 <div class="info-label">ASUNTO</div>
-                <div class="info-value"><?= e($expediente['asunto']) ?></div>
+                <div class="info-value"><?= e(expedienteAsunto($expediente)) ?></div>
             </div>
             <?php if (!empty($expediente['descripcion'])): ?>
                 <div>

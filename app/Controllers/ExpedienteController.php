@@ -14,6 +14,7 @@ use App\Models\Expediente;
 use App\Models\Movimiento;
 use App\Models\Oficina;
 use App\Models\TipoTramite;
+use App\Services\SmtpMailer;
 
 class ExpedienteController extends Controller
 {
@@ -51,6 +52,13 @@ class ExpedienteController extends Controller
             'fecha_desde' => $_GET['fecha_desde'] ?? '',
             'fecha_hasta' => $_GET['fecha_hasta'] ?? ''
         ];
+
+        if (!veTodosLosExpedientes()) {
+            $filtros['oficina_id'] = (int)(Auth::user()['oficina_id'] ?? -1);
+            if ((int)$filtros['oficina_id'] === 0) {
+                $filtros['oficina_id'] = -1;
+            }
+        }
 
         try {
             $expedientesData = $this->expedienteModel->getExpedientesFiltrados($filtros, $page, 15);
@@ -121,7 +129,7 @@ class ExpedienteController extends Controller
             'asunto' => 'required|max:255',
             'folios' => 'required|integer|min:1',
             'prioridad_id' => 'required|integer',
-            'archivo_principal' => 'file_required|file_mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|file_max:25'
+            'archivo_principal' => 'file_required|file_mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,jfif,png,webp|file_max:25'
         ]);
 
         if ($validator->fails()) {
@@ -185,23 +193,29 @@ class ExpedienteController extends Controller
             if (!empty($_FILES['anexos']['name'][0])) {
                 $totalAnexos = count($_FILES['anexos']['name']);
                 for ($i = 0; $i < $totalAnexos; $i++) {
-                    if ($_FILES['anexos']['error'][$i] === UPLOAD_ERR_OK) {
-                        $singleFile = [
-                            'name' => $_FILES['anexos']['name'][$i],
-                            'type' => $_FILES['anexos']['type'][$i],
-                            'tmp_name' => $_FILES['anexos']['tmp_name'][$i],
-                            'error' => $_FILES['anexos']['error'][$i],
-                            'size' => $_FILES['anexos']['size'][$i]
-                        ];
-                        $this->documentoModel->guardarArchivo(
-                            $singleFile,
-                            $expedienteId,
-                            null,
-                            false,
-                            false,
-                            $userId
-                        );
+                    $anexoError = $_FILES['anexos']['error'][$i] ?? UPLOAD_ERR_NO_FILE;
+                    if ($anexoError === UPLOAD_ERR_NO_FILE) {
+                        continue;
                     }
+                    if ($anexoError !== UPLOAD_ERR_OK) {
+                        $nombreAnexo = basename($_FILES['anexos']['name'][$i] ?? 'anexo');
+                        throw new \RuntimeException("No se pudo cargar el archivo anexo '{$nombreAnexo}' (código {$anexoError}).");
+                    }
+                    $singleFile = [
+                        'name' => $_FILES['anexos']['name'][$i],
+                        'type' => $_FILES['anexos']['type'][$i],
+                        'tmp_name' => $_FILES['anexos']['tmp_name'][$i],
+                        'error' => $anexoError,
+                        'size' => $_FILES['anexos']['size'][$i]
+                    ];
+                    $this->documentoModel->guardarArchivo(
+                        $singleFile,
+                        $expedienteId,
+                        null,
+                        false,
+                        false,
+                        $userId
+                    );
                 }
             }
 
@@ -222,6 +236,13 @@ class ExpedienteController extends Controller
             logAudit('REGISTRO_EXPEDIENTE', 'Expedientes', (string)$expedienteId, "Expediente {$numeroExpediente} registrado por operador.");
 
             $this->expedienteModel->commit();
+            Session::remove('_old_inputs');
+
+            // Enviar confirmación por correo si SMTP está activo (no interrumpe el registro si falla)
+            $expedienteCreado = $this->expedienteModel->findDetallado($expedienteId);
+            if ($expedienteCreado) {
+                SmtpMailer::notificarRegistroExpediente($expedienteCreado);
+            }
 
             Session::setFlash('success', "¡Expediente {$numeroExpediente} registrado con éxito! Código de seguimiento: {$codigoSeguimiento}");
             $this->redirect("/expedientes/{$expedienteId}");
@@ -243,6 +264,11 @@ class ExpedienteController extends Controller
         $expediente = $this->expedienteModel->findDetallado((int)$id);
         if (!$expediente) {
             Session::setFlash('error', 'Expediente no encontrado.');
+            $this->redirect('/expedientes');
+        }
+
+        if (!veTodosLosExpedientes() && (int)$expediente['oficina_actual_id'] !== (int)(Auth::user()['oficina_id'] ?? -1)) {
+            Session::setFlash('error', 'Este expediente no está asignado a tu oficina.');
             $this->redirect('/expedientes');
         }
 
@@ -353,6 +379,11 @@ class ExpedienteController extends Controller
         $expediente = $this->expedienteModel->findDetallado((int)$id);
         if (!$expediente) {
             Session::setFlash('error', 'Expediente no encontrado.');
+            $this->redirect('/expedientes');
+        }
+
+        if (!veTodosLosExpedientes() && (int)$expediente['oficina_actual_id'] !== (int)(Auth::user()['oficina_id'] ?? -1)) {
+            Session::setFlash('error', 'Este expediente no está asignado a tu oficina.');
             $this->redirect('/expedientes');
         }
 

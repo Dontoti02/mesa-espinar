@@ -14,15 +14,30 @@ class Documento extends Model
         'es_principal', 'es_publico', 'usuario_id'
     ];
 
+    private const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'jfif', 'png', 'webp'];
+
+    private const IMAGE_MIMES = [
+        'image/jpeg',
+        'image/pjpeg',
+        'image/jpg',
+        'image/x-jpeg',
+        'image/png',
+        'image/x-png',
+        'image/webp',
+        'image/gif',
+    ];
+
     private const MIME_MAP = [
-        'pdf'  => ['application/pdf'],
-        'doc'  => ['application/msword'],
-        'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-        'xls'  => ['application/vnd.ms-excel'],
-        'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
-        'jpg'  => ['image/jpeg'],
-        'jpeg' => ['image/jpeg'],
-        'png'  => ['image/png']
+        'pdf'  => ['application/pdf', 'application/x-pdf', 'application/acrobat'],
+        'doc'  => ['application/msword', 'application/cdfv2', 'application/vnd.ms-office', 'application/x-ole-storage'],
+        'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'application/x-zip-compressed'],
+        'xls'  => ['application/vnd.ms-excel', 'application/cdfv2', 'application/vnd.ms-office', 'application/x-ole-storage'],
+        'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/x-zip-compressed'],
+        'jpg'  => self::IMAGE_MIMES,
+        'jpeg' => self::IMAGE_MIMES,
+        'jfif' => self::IMAGE_MIMES,
+        'png'  => self::IMAGE_MIMES,
+        'webp' => self::IMAGE_MIMES,
     ];
 
     public function guardarArchivo(
@@ -41,8 +56,11 @@ class Documento extends Model
         $extension = strtolower(pathinfo($nombreOriginal, PATHINFO_EXTENSION));
 
         // 1. Validar extensión permitida
-        $permitidas = explode(',', $_ENV['ALLOWED_EXTENSIONS'] ?? 'pdf,doc,docx,xls,xlsx,jpg,jpeg,png');
-        $permitidas = array_map('trim', $permitidas);
+        $permitidas = explode(',', $_ENV['ALLOWED_EXTENSIONS'] ?? 'pdf,doc,docx,xls,xlsx,jpg,jpeg,jfif,png,webp');
+        $permitidas = array_map(static fn($e) => strtolower(trim($e)), $permitidas);
+        if (array_intersect($permitidas, ['jpg', 'jpeg', 'png'])) {
+            $permitidas = array_values(array_unique(array_merge($permitidas, self::IMAGE_EXTENSIONS)));
+        }
         if (!in_array($extension, $permitidas, true)) {
             throw new \RuntimeException("La extensión .{$extension} no está permitida en el sistema.");
         }
@@ -53,16 +71,44 @@ class Documento extends Model
             throw new \RuntimeException("El archivo supera el tamaño máximo permitido de {$maxMb} MB.");
         }
 
-        // 3. Validación de MIME Real con finfo
-        $finfo = new \finfo(FILEINFO_MIME_TYPE);
-        $realMime = $finfo->file($fileArray['tmp_name']);
+        // 3. Validación de MIME Real con finfo (y respaldo getimagesize para imágenes)
+        $realMime = '';
+        if (class_exists(\finfo::class)) {
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $detected = $finfo->file($fileArray['tmp_name']);
+            if (is_string($detected)) {
+                $realMime = strtolower(trim($detected));
+            }
+        }
 
         if (isset(self::MIME_MAP[$extension])) {
             if (!in_array($realMime, self::MIME_MAP[$extension], true)) {
-                // Validación estricta para evitar spoofing
-                throw new \RuntimeException("El contenido del archivo no coincide con su extensión declarada (.{$extension}).");
+                $imagenVerificada = false;
+                if (in_array($extension, self::IMAGE_EXTENSIONS, true)) {
+                    $imgInfo = @getimagesize($fileArray['tmp_name']);
+                    if (is_array($imgInfo) && !empty($imgInfo['mime'])) {
+                        $imgMime = strtolower($imgInfo['mime']);
+                        if (in_array($imgMime, self::IMAGE_MIMES, true)) {
+                            $realMime = $imgMime;
+                            $imagenVerificada = true;
+                        }
+                    }
+                }
+
+                if (!$imagenVerificada) {
+                    // Validación estricta para evitar spoofing
+                    throw new \RuntimeException("El contenido del archivo no coincide con su extensión declarada (.{$extension}).");
+                }
             }
         }
+
+        // Normalizar MIME estándar para visualización inline sin conflictos con nosniff
+        $realMime = match ($realMime) {
+            'image/pjpeg', 'image/jpg', 'image/x-jpeg' => 'image/jpeg',
+            'image/x-png' => 'image/png',
+            'application/x-pdf', 'application/acrobat' => 'application/pdf',
+            default => $realMime ?: 'application/octet-stream',
+        };
 
         // 4. Calcular Hash SHA-256
         $hashSha256 = hash_file('sha256', $fileArray['tmp_name']);

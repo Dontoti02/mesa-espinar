@@ -11,6 +11,7 @@ use App\Models\Estado;
 use App\Models\Expediente;
 use App\Models\Movimiento;
 use App\Models\Oficina;
+use App\Services\SmtpMailer;
 
 class DireccionController extends Controller
 {
@@ -151,12 +152,21 @@ class DireccionController extends Controller
             $stmtNotif->execute([
                 ':oficina_id' => $oficinaDestinoId,
                 ':titulo' => "Expediente Derivado: {$expediente['numero_expediente']}",
-                ':mensaje' => "Dirección ha derivado un expediente a tu oficina con indicaciones.",
+                ':mensaje' => "Se ha derivado un expediente a tu oficina con indicaciones.",
                 ':enlace' => url("/expedientes/{$id}")
             ]);
 
             logAudit('DERIVAR_EXPEDIENTE', 'Dirección', (string)$id, "Expediente {$expediente['numero_expediente']} derivado a oficina ID: {$oficinaDestinoId}");
             $this->expedienteModel->commit();
+
+            $oficinaDestino = $this->oficinaModel->find($oficinaDestinoId);
+            $nombreOficina = $oficinaDestino ? ($oficinaDestino['nombre'] . ' (' . $oficinaDestino['sigla'] . ')') : 'la oficina correspondiente';
+            SmtpMailer::notificarEstadoExpediente(
+                $expediente,
+                'Derivado a Oficina',
+                "Su expediente ha sido derivado a {$nombreOficina} para su atención.",
+                '#d97706'
+            );
 
             Session::setFlash('success', "Expediente {$expediente['numero_expediente']} derivado con éxito.");
             $this->redirect("/expedientes/{$id}");
@@ -219,6 +229,13 @@ class DireccionController extends Controller
             logAudit('DEVOLVER_EXPEDIENTE', 'Dirección', (string)$id, "Expediente {$expediente['numero_expediente']} devuelto.");
             $this->expedienteModel->commit();
 
+            SmtpMailer::notificarEstadoExpediente(
+                $expediente,
+                'Devuelto con Observaciones',
+                "Su expediente ha sido devuelto con la siguiente observación: {$motivo}",
+                '#dc2626'
+            );
+
             Session::setFlash('warning', "El expediente {$expediente['numero_expediente']} ha sido devuelto.");
             $this->redirect("/expedientes/{$id}");
 
@@ -271,6 +288,13 @@ class DireccionController extends Controller
 
             logAudit('FINALIZAR_EXPEDIENTE', 'Dirección', (string)$id, "Expediente {$expediente['numero_expediente']} concluido.");
             $this->expedienteModel->commit();
+
+            SmtpMailer::notificarEstadoExpediente(
+                $expediente,
+                'Trámite Finalizado',
+                $observacionPublica !== '' ? $observacionPublica : 'Su trámite ha sido atendido y finalizado satisfactoriamente.',
+                '#15803d'
+            );
 
             Session::setFlash('success', "Expediente {$expediente['numero_expediente']} finalizado formalmente.");
             $this->redirect("/expedientes/{$id}");

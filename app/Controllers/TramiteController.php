@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\CSRF;
 use App\Core\Database;
 use App\Core\Session;
 use App\Core\Validator;
@@ -11,6 +12,7 @@ use App\Models\Estado;
 use App\Models\Expediente;
 use App\Models\Movimiento;
 use App\Models\TipoTramite;
+use App\Services\SmtpMailer;
 
 class TramiteController extends Controller
 {
@@ -71,17 +73,29 @@ class TramiteController extends Controller
             'numero_documento' => 'required|max:20',
             'nombres' => 'required|max:100',
             'correo' => 'required|email|max:120',
-            'telefono' => 'required|digits|min:6|max:15',
+            'telefono' => 'digits|min:6|max:15',
             'tipo_tramite_id' => 'required|integer',
             'asunto' => 'required|max:255',
             'folios' => 'required|integer|min:1',
-            'archivo_principal' => 'file_required|file_mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|file_max:25'
+            'archivo_principal' => 'file_required|file_mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,jfif,png,webp|file_max:25'
         ]);
 
         if ($validator->fails()) {
             Session::set('_old_inputs', $_POST);
             Session::set('_validation_errors', $validator->errors());
             Session::setFlash('error', 'Corrige los errores señalados en el formulario.');
+            $this->redirect('/tramite');
+        }
+
+        // Verificar que el tipo de trámite seleccionado exista y esté activo para vía virtual
+        $tipoTramiteId = (int)$_POST['tipo_tramite_id'];
+        $tipoTramiteValido = $this->tipoTramiteModel->first(
+            'id = :id AND activo = 1 AND permite_virtual = 1',
+            [':id' => $tipoTramiteId]
+        );
+        if (!$tipoTramiteValido) {
+            Session::set('_old_inputs', $_POST);
+            Session::setFlash('error', 'El tipo de documento/trámite seleccionado no está activo o disponible para Mesa de Partes Virtual.');
             $this->redirect('/tramite');
         }
 
@@ -110,7 +124,7 @@ class TramiteController extends Controller
                 'correo' => trim($_POST['correo']),
                 'telefono' => trim($_POST['telefono'] ?? ''),
                 'direccion' => trim($_POST['direccion'] ?? ''),
-                'tipo_tramite_id' => (int)$_POST['tipo_tramite_id'],
+                'tipo_tramite_id' => $tipoTramiteId,
                 'asunto' => trim($_POST['asunto']),
                 'descripcion' => trim($_POST['descripcion'] ?? ''),
                 'folios' => (int)$_POST['folios'],
@@ -140,23 +154,29 @@ class TramiteController extends Controller
             if (!empty($_FILES['anexos']['name'][0])) {
                 $totalAnexos = count($_FILES['anexos']['name']);
                 for ($i = 0; $i < $totalAnexos; $i++) {
-                    if ($_FILES['anexos']['error'][$i] === UPLOAD_ERR_OK) {
-                        $singleFile = [
-                            'name' => $_FILES['anexos']['name'][$i],
-                            'type' => $_FILES['anexos']['type'][$i],
-                            'tmp_name' => $_FILES['anexos']['tmp_name'][$i],
-                            'error' => $_FILES['anexos']['error'][$i],
-                            'size' => $_FILES['anexos']['size'][$i]
-                        ];
-                        $this->documentoModel->guardarArchivo(
-                            $singleFile,
-                            $expedienteId,
-                            null,
-                            false,
-                            false,
-                            null
-                        );
+                    $anexoError = $_FILES['anexos']['error'][$i] ?? UPLOAD_ERR_NO_FILE;
+                    if ($anexoError === UPLOAD_ERR_NO_FILE) {
+                        continue;
                     }
+                    if ($anexoError !== UPLOAD_ERR_OK) {
+                        $nombreAnexo = basename($_FILES['anexos']['name'][$i] ?? 'anexo');
+                        throw new \RuntimeException("No se pudo cargar el archivo anexo '{$nombreAnexo}' (código {$anexoError}).");
+                    }
+                    $singleFile = [
+                        'name' => $_FILES['anexos']['name'][$i],
+                        'type' => $_FILES['anexos']['type'][$i],
+                        'tmp_name' => $_FILES['anexos']['tmp_name'][$i],
+                        'error' => $anexoError,
+                        'size' => $_FILES['anexos']['size'][$i]
+                    ];
+                    $this->documentoModel->guardarArchivo(
+                        $singleFile,
+                        $expedienteId,
+                        null,
+                        false,
+                        false,
+                        null
+                    );
                 }
             }
 
@@ -189,6 +209,13 @@ class TramiteController extends Controller
             logAudit('TRAMITE_VIRTUAL_REGISTRADO', 'Portal Público', (string)$expedienteId, "Expediente {$numeroExpediente} ingresado por la web.");
 
             $this->expedienteModel->commit();
+            Session::remove('_old_inputs');
+
+            // Enviar confirmación por correo si SMTP está activo (no interrumpe el trámite si falla)
+            $expedienteCreado = $this->expedienteModel->findDetallado($expedienteId);
+            if ($expedienteCreado) {
+                SmtpMailer::notificarRegistroExpediente($expedienteCreado);
+            }
 
             $this->redirect('/tramite/exito/' . urlencode($codigoSeguimiento));
 
@@ -228,5 +255,62 @@ class TramiteController extends Controller
             'pageTitle' => 'Cargo de Recepción - ' . $expediente['numero_expediente'],
             'expediente' => $expedienteDetallado
         ], 'none');
+    }
+
+    public function buscarSolicitante(): void
+    {
+        $token = $_POST['_csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+        if (!CSRF::validate($token)) {
+            $this->json(['found' => false, 'error' => 'Sesión expirada. Recarga la página e intenta nuevamente.'], 403);
+        }
+
+        // Límite básico de consultas por sesión para prevenir abuso (máx. 30 por minuto)
+        $ahora = time();
+        $hits = Session::get('_dni_lookup_hits', []);
+        if (!is_array($hits)) {
+            $hits = [];
+        }
+        $hits = array_values(array_filter($hits, static fn($ts) => ($ahora - (int)$ts) < 60));
+        if (count($hits) >= 30) {
+            $this->json(['found' => false, 'error' => 'Demasiadas búsquedas seguidas. Espera unos segundos.'], 429);
+        }
+        $hits[] = $ahora;
+        Session::set('_dni_lookup_hits', $hits);
+
+        $input = $_POST;
+        if (empty($input)) {
+            $raw = file_get_contents('php://input');
+            $decoded = json_decode((string)$raw, true);
+            if (is_array($decoded)) {
+                $input = $decoded;
+            }
+        }
+
+        $tipoDocumento = strtoupper(trim((string)($input['tipo_documento'] ?? 'DNI')));
+        $numeroDocumento = trim((string)($input['numero_documento'] ?? ''));
+
+        if (!in_array($tipoDocumento, ['DNI', 'RUC', 'CE', 'PASAPORTE'], true)) {
+            $this->json(['found' => false]);
+        }
+
+        $formatoValido = match ($tipoDocumento) {
+            'DNI' => preg_match('/^\d{8}$/', $numeroDocumento) === 1,
+            'RUC' => preg_match('/^\d{11}$/', $numeroDocumento) === 1,
+            default => preg_match('/^[A-Za-z0-9\-]{6,20}$/', $numeroDocumento) === 1,
+        };
+
+        if (!$formatoValido) {
+            $this->json(['found' => false]);
+        }
+
+        $solicitante = $this->expedienteModel->findUltimosDatosSolicitante($numeroDocumento, $tipoDocumento);
+        if (!$solicitante) {
+            $this->json(['found' => false]);
+        }
+
+        $this->json([
+            'found' => true,
+            'solicitante' => $solicitante
+        ]);
     }
 }

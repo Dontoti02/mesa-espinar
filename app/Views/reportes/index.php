@@ -138,9 +138,9 @@
                                 </div>
                                 <small class="text-muted"><?= e($exp['numero_documento']) ?></small>
                             </td>
-                            <td><span class="badge bg-light text-dark border"><?= e($exp['tipo_tramite_nombre']) ?></span></td>
+                            <td><span class="badge bg-light text-dark border"><?= e(expedienteTipoDocumento($exp, true)) ?></span></td>
                             <td>
-                                <div class="text-truncate" style="max-width: 240px;"><?= e($exp['asunto']) ?></div>
+                                <div class="text-truncate" style="max-width: 240px;" title="<?= e(expedienteAsunto($exp)) ?>"><?= e(expedienteAsunto($exp)) ?></div>
                             </td>
                             <td>
                                 <span class="badge bg-light text-primary border"><?= e($exp['oficina_actual_sigla']) ?></span>

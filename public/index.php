@@ -1,5 +1,12 @@
 <?php
 
+// Despachar peticiones /api/... a la carpeta independiente api-publica/ (solo trámites públicos, sin intranet)
+$__apiPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+if (preg_match('#^/(?:public/)?api(?:/|$)#i', $__apiPath)) {
+    require dirname(__DIR__) . '/api-publica/index.php';
+    exit;
+}
+
 // Autoloader PSR-4 para el namespace App
 spl_autoload_register(function ($class) {
     $prefix = 'App\\';

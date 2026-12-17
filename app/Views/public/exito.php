@@ -23,7 +23,8 @@
                         <div class="fs-4 fw-bold font-monospace text-dark"><?= e($expediente['codigo_seguimiento']) ?></div>
                     </div>
                     <div class="col-12 pt-2 border-top">
-                        <small class="text-muted d-block">Asunto: <strong><?= e($expediente['asunto']) ?></strong></small>
+                        <small class="text-muted d-block">Tipo de Documento: <strong><?= e(expedienteTipoDocumento($expediente)) ?></strong></small>
+                        <small class="text-muted d-block">Asunto: <strong><?= e(expedienteAsunto($expediente)) ?></strong></small>
                         <small class="text-muted d-block">Fecha y Hora: <?= formatDateTime($expediente['fecha_ingreso']) ?></small>
                     </div>
                 </div>

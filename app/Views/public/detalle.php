@@ -30,8 +30,8 @@
             </div>
 
             <div class="col-12 col-sm-6 col-md-3">
-                <small class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">TIPO DE TRÁMITE</small>
-                <div class="fw-semibold text-dark mt-1"><?= e($expediente['tipo_tramite_nombre']) ?></div>
+                <small class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem;">TIPO DE DOCUMENTO</small>
+                <div class="fw-semibold text-dark mt-1"><?= e(expedienteTipoDocumento($expediente)) ?></div>
             </div>
 
             <div class="col-12 col-sm-6 col-md-3">
@@ -47,7 +47,7 @@
 
         <div class="p-3 bg-light rounded border mb-2">
             <small class="text-muted text-uppercase fw-bold d-block mb-1" style="font-size: 0.7rem;">ASUNTO DECLARADO</small>
-            <div class="fw-medium text-dark"><?= e($expediente['asunto']) ?></div>
+            <div class="fw-medium text-dark"><?= e(expedienteAsunto($expediente)) ?></div>
         </div>
 
         <?php if (!empty($expediente['observacion_publica'])): ?>

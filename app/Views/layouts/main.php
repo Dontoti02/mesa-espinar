@@ -261,7 +261,13 @@
                 </a>
             <?php endif; ?>
 
-            <?php if (hasRole(['superadministrador', 'administrador'])): ?>
+            <?php if (hasRole(['superadministrador', 'administrador'])
+                || hasPermission('usuarios.ver')
+                || hasPermission('roles.ver')
+                || hasPermission('oficinas.ver')
+                || hasPermission('tramites.ver')
+                || hasPermission('configuracion.ver')
+                || hasPermission('auditoria.ver')): ?>
                 <div class="nav-section-title">Administración</div>
 
                 <?php if (hasPermission('usuarios.ver')): ?>
@@ -292,10 +298,12 @@
                     </a>
                 <?php endif; ?>
 
-                <a href="<?= url('/estados') ?>" class="sidebar-link <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/estados') ? 'active' : '' ?>">
-                    <i class="bi bi-tags-fill"></i>
-                    <span>Estados</span>
-                </a>
+                <?php if (hasPermission('configuracion.ver')): ?>
+                    <a href="<?= url('/estados') ?>" class="sidebar-link <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/estados') ? 'active' : '' ?>">
+                        <i class="bi bi-tags-fill"></i>
+                        <span>Estados</span>
+                    </a>
+                <?php endif; ?>
 
                 <?php if (hasPermission('configuracion.ver')): ?>
                     <a href="<?= url('/configuracion') ?>" class="sidebar-link <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/configuracion') && !str_contains($_SERVER['REQUEST_URI'] ?? '', '/apariencia') ? 'active' : '' ?>">

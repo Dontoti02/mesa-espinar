@@ -219,4 +219,61 @@ class Expediente extends Model
             'total_pages' => (int)ceil($total / $perPage)
         ];
     }
+
+    /**
+     * Obtiene los datos más recientes registrados para un número de documento (DNI, RUC, CE, Pasaporte)
+     * para autocompletar el formulario sin modificar el esquema de la base de datos.
+     */
+    public function findUltimosDatosSolicitante(string $numeroDocumento, ?string $tipoDocumento = null): ?array
+    {
+        $numeroDocumento = trim($numeroDocumento);
+        if ($numeroDocumento === '') {
+            return null;
+        }
+
+        $sql = "SELECT tipo_persona, tipo_documento, numero_documento, nombres, apellidos, razon_social, correo, telefono, direccion
+                FROM `{$this->table}`
+                WHERE numero_documento = :num AND activo = 1";
+        $params = [':num' => $numeroDocumento];
+
+        if ($tipoDocumento !== null && trim($tipoDocumento) !== '') {
+            $sql .= " AND tipo_documento = :tipo";
+            $params[':tipo'] = strtoupper(trim($tipoDocumento));
+        }
+
+        $sql .= " ORDER BY id DESC LIMIT 10";
+
+        $stmt = $this->db()->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        if (empty($rows)) {
+            return null;
+        }
+
+        $ultimo = $rows[0];
+        $resultado = [
+            'tipo_persona' => $ultimo['tipo_persona'] ?? 'NATURAL',
+            'tipo_documento' => $ultimo['tipo_documento'] ?? 'DNI',
+            'numero_documento' => $ultimo['numero_documento'] ?? $numeroDocumento,
+            'nombres' => trim((string)($ultimo['nombres'] ?? '')),
+            'apellidos' => trim((string)($ultimo['apellidos'] ?? '')),
+            'razon_social' => trim((string)($ultimo['razon_social'] ?? '')),
+            'correo' => trim((string)($ultimo['correo'] ?? '')),
+            'telefono' => trim((string)($ultimo['telefono'] ?? '')),
+            'direccion' => trim((string)($ultimo['direccion'] ?? '')),
+        ];
+
+        // Completar campos opcionales si el último trámite los dejó vacíos pero uno anterior del mismo titular sí los registró
+        $camposComplementables = ['apellidos', 'razon_social', 'correo', 'telefono', 'direccion'];
+        foreach ($rows as $row) {
+            foreach ($camposComplementables as $campo) {
+                if ($resultado[$campo] === '' && !empty(trim((string)($row[$campo] ?? '')))) {
+                    $resultado[$campo] = trim((string)$row[$campo]);
+                }
+            }
+        }
+
+        return $resultado;
+    }
 }

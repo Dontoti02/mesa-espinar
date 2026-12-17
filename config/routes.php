@@ -11,14 +11,17 @@ $router = $app->getRouter();
 // RUTAS PÚBLICAS (Ciudadanos / Usuarios Externos)
 // -------------------------------------------------------------------
 $router->get('/', ['App\Controllers\ConsultaController', 'home']);
+$router->get('/tramites', ['App\Controllers\ConsultaController', 'tramites']);
 $router->get('/tramite', ['App\Controllers\TramiteController', 'index']);
 $router->post('/tramite', ['App\Controllers\TramiteController', 'store']);
+$router->post('/tramite/buscar-solicitante', ['App\Controllers\TramiteController', 'buscarSolicitante']);
 $router->get('/tramite/exito/{codigo}', ['App\Controllers\TramiteController', 'exito']);
 $router->get('/tramite/cargo/{codigo}', ['App\Controllers\TramiteController', 'descargarCargo']);
 
 $router->get('/consulta', ['App\Controllers\ConsultaController', 'index']);
 $router->post('/consulta', ['App\Controllers\ConsultaController', 'buscar']);
 $router->get('/consulta/{codigo}', ['App\Controllers\ConsultaController', 'detalle']);
+$router->get('/descargar-app', ['App\Controllers\ConsultaController', 'descargarApp']);
 
 // -------------------------------------------------------------------
 // AUTENTICACIÓN

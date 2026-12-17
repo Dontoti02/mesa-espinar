@@ -140,8 +140,8 @@ class ReporteController extends Controller
                 $solicitante ?: '-',
                 $exp['correo'] ?: '-',
                 $exp['telefono'] ?: '-',
-                $exp['tipo_tramite_nombre'] ?: '-',
-                $exp['asunto'] ?: '-',
+                expedienteTipoDocumento($exp) ?: '-',
+                expedienteAsunto($exp) ?: '-',
                 (int)$exp['folios'],
                 $exp['oficina_actual_nombre'] ?: '-',
                 $exp['estado_nombre'] ?: '-',
@@ -208,6 +208,13 @@ class ReporteController extends Controller
 
     private function obtenerDatosReporte(array $filtros): array
     {
+        if (!veTodosLosExpedientes()) {
+            $filtros['oficina_id'] = (int)(Auth::user()['oficina_id'] ?? -1);
+            if ((int)$filtros['oficina_id'] === 0) {
+                $filtros['oficina_id'] = -1;
+            }
+        }
+
         $db = Database::getConnection();
         $conditions = ["e.activo = 1"];
         $params = [];

@@ -150,6 +150,20 @@ if (!function_exists('hasRole')) {
     }
 }
 
+if (!function_exists('veTodosLosExpedientes')) {
+    function veTodosLosExpedientes(): bool
+    {
+        if (Auth::hasRole(['superadministrador', 'administrador', 'consulta-auditor'])) {
+            return true;
+        }
+
+        $user = Auth::user();
+        $oficinaId = (int)($user['oficina_id'] ?? 0);
+
+        return $oficinaId === 1 || $oficinaId === 2;
+    }
+}
+
 if (!function_exists('e')) {
     function e(?string $value): string
     {
@@ -288,5 +302,176 @@ if (!function_exists('hexToRgba')) {
         $b = hexdec(substr($hex, 4, 2));
 
         return "rgba({$r}, {$g}, {$b}, {$alpha})";
+    }
+}
+
+if (!function_exists('tiposDocumentoPublicos')) {
+    function tiposDocumentoPublicos(bool $soloDestacados = false): array
+    {
+        static $catalogo = null;
+        if ($catalogo === null) {
+            $path = dirname(__DIR__, 2) . '/config/tipos_documento_publico.php';
+            $catalogo = file_exists($path) ? (require $path) : [];
+        }
+
+        if (!$soloDestacados) {
+            return $catalogo;
+        }
+
+        return array_values(array_filter($catalogo, static fn($item) => !empty($item['destacado'])));
+    }
+}
+
+if (!function_exists('buscarTipoDocumentoPublico')) {
+    function buscarTipoDocumentoPublico(?string $codigo): ?array
+    {
+        if ($codigo === null || trim($codigo) === '') {
+            return null;
+        }
+        $buscado = mb_strtoupper(trim($codigo), 'UTF-8');
+        foreach (tiposDocumentoPublicos(false) as $doc) {
+            if (
+                mb_strtoupper($doc['codigo'], 'UTF-8') === $buscado
+                || mb_strtoupper($doc['tag'], 'UTF-8') === $buscado
+                || mb_strtoupper($doc['nombre_corto'], 'UTF-8') === $buscado
+            ) {
+                return $doc;
+            }
+        }
+        return null;
+    }
+}
+
+if (!function_exists('formatearAsuntoConTipoDocumento')) {
+    function formatearAsuntoConTipoDocumento(string $codigoDoc, string $asunto): string
+    {
+        $asunto = trim($asunto);
+        $doc = buscarTipoDocumentoPublico($codigoDoc);
+        if (!$doc) {
+            return mb_substr($asunto, 0, 255, 'UTF-8');
+        }
+
+        $tag = $doc['tag'];
+        $prefijo = "[{$tag}] ";
+
+        // Evitar prefijo duplicado si ya viene etiquetado
+        if (preg_match('/^\[([^\]]+)\]\s*/u', $asunto, $m) && buscarTipoDocumentoPublico($m[1]) !== null) {
+            $asunto = trim(mb_substr($asunto, mb_strlen($m[0], 'UTF-8'), null, 'UTF-8'));
+        }
+
+        return mb_substr($prefijo . $asunto, 0, 255, 'UTF-8');
+    }
+}
+
+if (!function_exists('extraerTipoDocumentoDeExpediente')) {
+    function extraerTipoDocumentoDeExpediente(array $expediente): array
+    {
+        $asuntoOriginal = (string)($expediente['asunto'] ?? '');
+        $tipoFallback = (string)($expediente['tipo_tramite_nombre'] ?? '-');
+
+        if (preg_match('/^\[([^\]]+)\]\s*(.*)$/su', $asuntoOriginal, $m)) {
+            $doc = buscarTipoDocumentoPublico($m[1]);
+            if ($doc !== null) {
+                $asuntoLimpio = trim($m[2]);
+                return [
+                    'tipo' => $doc['nombre'],
+                    'tipo_corto' => $doc['nombre_corto'],
+                    'asunto' => $asuntoLimpio !== '' ? $asuntoLimpio : $asuntoOriginal,
+                ];
+            }
+        }
+
+        return [
+            'tipo' => $tipoFallback,
+            'tipo_corto' => $tipoFallback,
+            'asunto' => $asuntoOriginal,
+        ];
+    }
+}
+
+if (!function_exists('expedienteTipoDocumento')) {
+    function expedienteTipoDocumento(array $expediente, bool $corto = false): string
+    {
+        $info = extraerTipoDocumentoDeExpediente($expediente);
+        return $corto ? $info['tipo_corto'] : $info['tipo'];
+    }
+}
+
+if (!function_exists('expedienteAsunto')) {
+    function expedienteAsunto(array $expediente): string
+    {
+        return extraerTipoDocumentoDeExpediente($expediente)['asunto'];
+    }
+}
+
+if (!function_exists('androidAppInfo')) {
+    function androidAppInfo(): ?array
+    {
+        static $cached = false;
+        if ($cached !== false) {
+            return $cached;
+        }
+
+        $root = dirname(__DIR__, 2);
+        $apkPath = realpath($root . '/assets/mesa-espinar.apk');
+        $assetsDir = realpath($root . '/assets');
+
+        if (
+            !$apkPath
+            || !$assetsDir
+            || !str_starts_with($apkPath, $assetsDir . DIRECTORY_SEPARATOR)
+            || !is_file($apkPath)
+            || !is_readable($apkPath)
+        ) {
+            $cached = null;
+            return null;
+        }
+
+        $size = (int)filesize($apkPath);
+        $mtime = (int)filemtime($apkPath);
+        $sha256 = '';
+
+        $cacheDir = $root . '/storage/cache';
+        $cacheFile = $cacheDir . '/apk_meta.json';
+        if (is_file($cacheFile) && is_readable($cacheFile)) {
+            $meta = json_decode((string)@file_get_contents($cacheFile), true);
+            if (
+                is_array($meta)
+                && (int)($meta['size'] ?? -1) === $size
+                && (int)($meta['mtime'] ?? -1) === $mtime
+                && !empty($meta['sha256'])
+            ) {
+                $sha256 = (string)$meta['sha256'];
+            }
+        }
+
+        if ($sha256 === '') {
+            $sha256 = (string)hash_file('sha256', $apkPath);
+            if (!is_dir($cacheDir)) {
+                @mkdir($cacheDir, 0775, true);
+            }
+            if (is_dir($cacheDir) && is_writable($cacheDir)) {
+                @file_put_contents($cacheFile, json_encode([
+                    'size' => $size,
+                    'mtime' => $mtime,
+                    'sha256' => $sha256,
+                ]));
+            }
+        }
+
+        $sizeMb = round($size / (1024 * 1024), 1);
+
+        $cached = [
+            'path' => $apkPath,
+            'download_name' => 'MesaDePartes-IESTP-Espinar.apk',
+            'size_bytes' => $size,
+            'size_human' => number_format($sizeMb, 1) . ' MB',
+            'updated_at' => date('d/m/Y', $mtime),
+            'mtime' => $mtime,
+            'sha256' => $sha256,
+            'download_url' => url('/descargar-app'),
+        ];
+
+        return $cached;
     }
 }

@@ -7,6 +7,7 @@ use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Session;
 use App\Core\Validator;
+use App\Services\SmtpMailer;
 
 class ConfiguracionController extends Controller
 {
@@ -183,38 +184,75 @@ class ConfiguracionController extends Controller
         $host = trim($_POST['host'] ?? '');
         $puerto = (int)($_POST['puerto'] ?? 587);
         $usuario = trim($_POST['usuario'] ?? '');
-        $password = $_POST['password'] ?? '';
-        $cifrado = trim($_POST['cifrado'] ?? 'tls');
+        $password = (string)($_POST['password'] ?? '');
+        $cifrado = strtolower(trim($_POST['cifrado'] ?? 'tls'));
         $remitenteCorreo = trim($_POST['remitente_correo'] ?? '');
         $remitenteNombre = trim($_POST['remitente_nombre'] ?? '');
         $activo = isset($_POST['activo']) ? 1 : 0;
 
-        $sql = "UPDATE configuracion_smtp SET
-                host = :host, puerto = :puerto, usuario = :usuario,
-                cifrado = :cifrado, remitente_correo = :remitente_correo,
-                remitente_nombre = :remitente_nombre, activo = :activo, updated_at = NOW()";
-
-        $params = [
-            ':host' => $host,
-            ':puerto' => $puerto,
-            ':usuario' => $usuario,
-            ':cifrado' => $cifrado,
-            ':remitente_correo' => $remitenteCorreo,
-            ':remitente_nombre' => $remitenteNombre,
-            ':activo' => $activo
-        ];
-
-        if (!empty($password)) {
-            $sql .= ", password = :password";
-            $params[':password'] = $password;
+        if ($host === '' || $puerto < 1 || $puerto > 65535) {
+            Session::setFlash('error', 'Ingresa un Host SMTP y un puerto válido (ej. 587 para TLS o 465 para SSL).');
+            $this->redirect('/configuracion');
         }
 
-        $sql .= " WHERE id = 1";
+        if (!in_array($cifrado, ['tls', 'ssl', 'none'], true)) {
+            $cifrado = 'tls';
+        }
 
-        $stmt = $db->prepare($sql);
-        $stmt->execute($params);
+        if (!filter_var($remitenteCorreo, FILTER_VALIDATE_EMAIL)) {
+            Session::setFlash('error', 'Ingresa un Correo Remitente válido.');
+            $this->redirect('/configuracion');
+        }
 
-        logAudit('EDITAR_SMTP', 'Configuración', '1', 'Configuración de servidor SMTP actualizada.');
+        // En Gmail las contraseñas de aplicación suelen copiarse con espacios (xxxx xxxx xxxx xxxx)
+        if ($password !== '' && stripos($host, 'gmail.com') !== false) {
+            $password = str_replace(' ', '', trim($password));
+        }
+
+        $existe = (int)$db->query("SELECT COUNT(*) FROM configuracion_smtp WHERE id = 1")->fetchColumn();
+
+        if ($existe > 0) {
+            $sql = "UPDATE configuracion_smtp SET
+                    host = :host, puerto = :puerto, usuario = :usuario,
+                    cifrado = :cifrado, remitente_correo = :remitente_correo,
+                    remitente_nombre = :remitente_nombre, activo = :activo, updated_at = NOW()";
+
+            $params = [
+                ':host' => $host,
+                ':puerto' => $puerto,
+                ':usuario' => $usuario,
+                ':cifrado' => $cifrado,
+                ':remitente_correo' => $remitenteCorreo,
+                ':remitente_nombre' => $remitenteNombre,
+                ':activo' => $activo
+            ];
+
+            if ($password !== '') {
+                $sql .= ", password = :password";
+                $params[':password'] = $password;
+            }
+
+            $sql .= " WHERE id = 1";
+            $stmt = $db->prepare($sql);
+            $stmt->execute($params);
+        } else {
+            $stmt = $db->prepare("
+                INSERT INTO configuracion_smtp (id, host, puerto, usuario, password, cifrado, remitente_correo, remitente_nombre, activo)
+                VALUES (1, :host, :puerto, :usuario, :password, :cifrado, :remitente_correo, :remitente_nombre, :activo)
+            ");
+            $stmt->execute([
+                ':host' => $host,
+                ':puerto' => $puerto,
+                ':usuario' => $usuario,
+                ':password' => $password,
+                ':cifrado' => $cifrado,
+                ':remitente_correo' => $remitenteCorreo,
+                ':remitente_nombre' => $remitenteNombre,
+                ':activo' => $activo
+            ]);
+        }
+
+        logAudit('EDITAR_SMTP', 'Configuración', '1', "Configuración de servidor SMTP actualizada ({$host}:{$puerto}, cifrado: {$cifrado}).");
         Session::setFlash('success', 'Parámetros del servidor SMTP guardados correctamente.');
         $this->redirect('/configuracion');
     }
@@ -234,8 +272,26 @@ class ConfiguracionController extends Controller
             $this->redirect('/configuracion');
         }
 
-        // Simulación de prueba de socket SMTP o mail()
-        Session::setFlash('success', "Prueba de conexión SMTP ejecutada hacia {$correoPrueba}. Verifique la bandeja de entrada.");
+        $mailer = SmtpMailer::fromDatabase();
+        if (!$mailer || !$mailer->isConfigured()) {
+            Session::setFlash('error', 'Primero guarda una configuración SMTP válida (Host, Puerto y Correo Remitente) antes de ejecutar la prueba.');
+            $this->redirect('/configuracion');
+        }
+
+        try {
+            $mailer->enviarPrueba($correoPrueba);
+            logAudit('PROBAR_SMTP', 'Configuración', '1', "Correo de prueba SMTP enviado exitosamente a {$correoPrueba}.");
+
+            $msg = "¡Correo de prueba enviado correctamente a {$correoPrueba}! Revisa tu bandeja de entrada (o carpeta de Spam).";
+            if (!$mailer->isActive()) {
+                $msg .= ' Nota: el envío automático está desactivado; marca la casilla y guarda para activarlo.';
+            }
+            Session::setFlash('success', $msg);
+        } catch (\Throwable $e) {
+            error_log("Error al probar envío SMTP hacia {$correoPrueba}: " . $e->getMessage());
+            Session::setFlash('error', 'No se pudo enviar el correo de prueba: ' . $e->getMessage());
+        }
+
         $this->redirect('/configuracion');
     }
 }

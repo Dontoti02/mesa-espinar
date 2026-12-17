@@ -28,11 +28,21 @@ class ConsultaController extends Controller
 
     public function home(): void
     {
-        $tramitesPopulares = $this->tipoTramiteModel->masDemandadosVirtuales(6);
+        $tramitesFrecuentes = $this->tipoTramiteModel->masDemandadosVirtuales(6);
 
         $this->render('public.home', [
             'pageTitle' => 'Mesa de Partes Virtual - Inicio',
-            'tramites' => $tramitesPopulares
+            'tramites' => $tramitesFrecuentes
+        ], 'public');
+    }
+
+    public function tramites(): void
+    {
+        $tramites = $this->tipoTramiteModel->allActivosVirtuales();
+
+        $this->render('public.tramites', [
+            'pageTitle' => 'Todos los Tipos de Trámite',
+            'tramites' => $tramites
         ], 'public');
     }
 
@@ -125,5 +135,119 @@ class ConsultaController extends Controller
             'expediente' => $expediente,
             'movimientos' => $lineaTiempoPublica
         ], 'public');
+    }
+
+    /**
+     * Descarga segura de la aplicación móvil oficial (solo Android .apk) con streaming en bloques
+     * y soporte HTTP Range para reanudación en redes móviles.
+     */
+    public function descargarApp(): void
+    {
+        $apk = androidAppInfo();
+        if (!$apk) {
+            http_response_code(404);
+            Session::setFlash('error', 'La aplicación Android no está disponible para descarga en este momento.');
+            $this->redirect('/');
+        }
+
+        $filePath = $apk['path'];
+        $fileSize = (int)$apk['size_bytes'];
+
+        // Validar cabecera mágica ZIP/APK (PK\x03\x04) para garantizar integridad básica
+        $fhCheck = @fopen($filePath, 'rb');
+        $magic = $fhCheck ? fread($fhCheck, 4) : '';
+        if ($fhCheck) {
+            fclose($fhCheck);
+        }
+        if ($magic !== "PK\x03\x04") {
+            http_response_code(500);
+            die('Archivo APK inválido o dañado.');
+        }
+
+        // Liberar sesión PHP para no bloquear otras pestañas durante descargas grandes
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        @set_time_limit(0);
+        @ini_set('zlib.output_compression', 'Off');
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        $start = 0;
+        $end = $fileSize - 1;
+        $isRange = false;
+
+        if (!empty($_SERVER['HTTP_RANGE']) && preg_match('/bytes=(\d*)-(\d*)/i', (string)$_SERVER['HTTP_RANGE'], $m)) {
+            $rangeStart = $m[1] !== '' ? (int)$m[1] : null;
+            $rangeEnd = $m[2] !== '' ? (int)$m[2] : null;
+
+            if ($rangeStart === null && $rangeEnd !== null) {
+                // Sufijo: últimos N bytes
+                $start = max(0, $fileSize - $rangeEnd);
+                $end = $fileSize - 1;
+            } else {
+                $start = $rangeStart ?? 0;
+                $end = ($rangeEnd !== null && $rangeEnd < $fileSize) ? $rangeEnd : ($fileSize - 1);
+            }
+
+            if ($start > $end || $start >= $fileSize) {
+                http_response_code(416);
+                header("Content-Range: bytes */{$fileSize}");
+                exit;
+            }
+            $isRange = true;
+        }
+
+        $length = ($end - $start) + 1;
+
+        if ($isRange) {
+            http_response_code(206);
+            header("Content-Range: bytes {$start}-{$end}/{$fileSize}");
+        } else {
+            http_response_code(200);
+        }
+
+        header('Content-Description: File Transfer');
+        header('Content-Type: application/vnd.android.package-archive');
+        header('Content-Disposition: attachment; filename="' . $apk['download_name'] . '"');
+        header('X-Content-Type-Options: nosniff');
+        header('Accept-Ranges: bytes');
+        header('Content-Length: ' . $length);
+        header('ETag: "' . substr($apk['sha256'], 0, 32) . '"');
+        header('Last-Modified: ' . gmdate('D, d M Y H:i:s', (int)$apk['mtime']) . ' GMT');
+        header('Cache-Control: public, max-age=3600');
+
+        if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'HEAD') {
+            exit;
+        }
+
+        $fp = @fopen($filePath, 'rb');
+        if (!$fp) {
+            http_response_code(500);
+            exit;
+        }
+
+        if ($start > 0) {
+            fseek($fp, $start);
+        }
+
+        $chunkSize = 65536; // 64 KB por bloque
+        $remaining = $length;
+
+        while ($remaining > 0 && !feof($fp) && !connection_aborted()) {
+            $readLen = (int)min($chunkSize, $remaining);
+            $buffer = fread($fp, $readLen);
+            if ($buffer === false || $buffer === '') {
+                break;
+            }
+            echo $buffer;
+            flush();
+            $remaining -= strlen($buffer);
+        }
+
+        fclose($fp);
+        exit;
     }
 }

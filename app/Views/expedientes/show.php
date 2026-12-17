@@ -40,14 +40,26 @@
                     </button>
                 <?php endif; ?>
 
-                <!-- 2. Derivar (si está en Dirección y usuario tiene rol Dirección / Superadmin) -->
-                <?php if (hasRole(['direccion', 'superadministrador']) && ((int)$expediente['oficina_actual_id'] === 1 || in_array($expediente['estado_codigo'], ['ENVIADO_DIRECCION', 'RESPONDIDO', 'EN_REVISION']))): ?>
+                <!-- 2. Derivar / Devolver / Finalizar (si está en Dirección y el rol tiene el permiso o pertenece a Dirección) -->
+                <?php
+                    $enContextoDireccion = ((int)$expediente['oficina_actual_id'] === 1 || in_array($expediente['estado_codigo'], ['ENVIADO_DIRECCION', 'RESPONDIDO', 'EN_REVISION']));
+                    $esDireccion = hasRole(['direccion', 'superadministrador']);
+                    // Oficina que tiene el expediente en su poder también puede derivarlo a otra oficina,
+                    // pero solo cuando ya salió de la recepción inicial (RECIBIDO/REGISTRADO va a Dirección)
+                    $enSuOficina = ((int)$expediente['oficina_actual_id'] === (int)(auth()['oficina_id'] ?? 0))
+                                   && !in_array($expediente['estado_codigo'], ['RECIBIDO', 'REGISTRADO']);
+                ?>
+                <?php if (($enContextoDireccion || $enSuOficina) && ($esDireccion || hasPermission('expedientes.derivar'))): ?>
                     <button type="button" class="btn btn-primary-custom btn-sm px-3" data-bs-toggle="modal" data-bs-target="#modalDerivar">
                         <i class="bi bi-arrow-right-circle-fill me-1"></i> Derivar a Oficina
                     </button>
+                <?php endif; ?>
+                <?php if ($enContextoDireccion && ($esDireccion || hasPermission('expedientes.devolver'))): ?>
                     <button type="button" class="btn btn-outline-danger btn-sm px-3" data-bs-toggle="modal" data-bs-target="#modalDevolver">
                         <i class="bi bi-arrow-return-left me-1"></i> Devolver
                     </button>
+                <?php endif; ?>
+                <?php if (($enContextoDireccion || $enSuOficina) && ($esDireccion || hasPermission('expedientes.finalizar'))): ?>
                     <button type="button" class="btn btn-success btn-sm px-3" data-bs-toggle="modal" data-bs-target="#modalFinalizar">
                         <i class="bi bi-check-circle-fill me-1"></i> Finalizar
                     </button>
@@ -117,12 +129,12 @@
                 <i class="bi bi-file-earmark-text me-2"></i> Datos del Trámite
             </h6>
             <div class="mb-3">
-                <div class="text-muted small">Tipo de Trámite</div>
-                <div class="fw-bold text-dark"><?= e($expediente['tipo_tramite_nombre']) ?></div>
+                <div class="text-muted small">Tipo de Documento / Trámite</div>
+                <div class="fw-bold text-dark"><?= e(expedienteTipoDocumento($expediente)) ?></div>
             </div>
             <div class="mb-3">
                 <div class="text-muted small">Asunto</div>
-                <div class="fw-semibold text-dark"><?= e($expediente['asunto']) ?></div>
+                <div class="fw-semibold text-dark"><?= e(expedienteAsunto($expediente)) ?></div>
             </div>
             <?php if (!empty($expediente['descripcion'])): ?>
                 <div class="mb-3">
@@ -158,7 +170,7 @@
                         <?php 
                             $ext = strtolower($doc['extension'] ?? pathinfo($doc['nombre_original'], PATHINFO_EXTENSION));
                             $esPdf = ($ext === 'pdf');
-                            $esImagen = in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg']);
+                            $esImagen = in_array($ext, ['jpg', 'jpeg', 'jfif', 'png', 'webp', 'gif', 'svg']);
                             $esWord = in_array($ext, ['doc', 'docx']);
                             $esExcel = in_array($ext, ['xls', 'xlsx', 'csv']);
                             $peso = ($doc['tamano_bytes'] >= 1048576) 
@@ -335,7 +347,7 @@
                         <select name="oficina_destino_id" class="form-select" required>
                             <option value="">-- Seleccionar Oficina --</option>
                             <?php foreach ($oficinas as $o): ?>
-                                <?php if ($o['id'] != 1): // No auto-derivar a dirección ?>
+                                <?php if ($o['id'] != 1 && $o['id'] != $expediente['oficina_actual_id']): // No auto-derivar a dirección ni a la oficina que ya lo tiene ?>
                                     <option value="<?= $o['id'] ?>"><?= e($o['nombre']) ?> (<?= e($o['sigla']) ?>)</option>
                                 <?php endif; ?>
                             <?php endforeach; ?>
@@ -383,8 +395,8 @@
 
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Documento de Respuesta (Oficio / Informe / Resolución)</label>
-                        <input type="file" class="form-control" name="documento_respuesta" accept=".pdf,.doc,.docx,.jpg,.png">
-                        <small class="text-muted">Adjunta el archivo firmado o informe técnico (Máx. 25 MB).</small>
+                        <input type="file" class="form-control" name="documento_respuesta" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp">
+                        <small class="text-muted">Adjunta el archivo firmado o informe técnico en PDF, Word, Excel o imagen JPG/JPEG/PNG/WEBP (Máx. 25 MB).</small>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -769,7 +781,7 @@
                     const ext = (this.dataset.ext || '').toLowerCase();
 
                     const esPdf = ext === 'pdf';
-                    const esImagen = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg'].includes(ext);
+                    const esImagen = ['jpg', 'jpeg', 'jfif', 'png', 'webp', 'gif', 'svg'].includes(ext);
                     const esDocx = ext === 'docx';
                     const esDoc = ext === 'doc';
                     const esExcel = ['xlsx', 'xls', 'csv'].includes(ext);

@@ -15,7 +15,7 @@ return [
 
     'uploads' => [
         'max_size_mb' => (int)($_ENV['MAX_FILE_SIZE_MB'] ?? 25),
-        'allowed_extensions' => explode(',', $_ENV['ALLOWED_EXTENSIONS'] ?? 'pdf,doc,docx,xls,xlsx,jpg,jpeg,png'),
+        'allowed_extensions' => explode(',', $_ENV['ALLOWED_EXTENSIONS'] ?? 'pdf,doc,docx,xls,xlsx,jpg,jpeg,jfif,png,webp'),
         'documents_path' => dirname(__DIR__) . '/storage/documents',
         'public_uploads_path' => dirname(__DIR__) . '/public/uploads',
     ],

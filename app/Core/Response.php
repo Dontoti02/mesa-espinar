@@ -73,6 +73,7 @@ class Response
                 'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                 'jpg'  => 'image/jpeg',
                 'jpeg' => 'image/jpeg',
+                'jfif' => 'image/jpeg',
                 'png'  => 'image/png',
                 'webp' => 'image/webp',
                 'gif'  => 'image/gif',

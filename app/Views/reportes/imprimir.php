@@ -56,8 +56,8 @@
                     <td class="fw-bold"><?= e($exp['numero_expediente']) ?></td>
                     <td><?= formatDateTime($exp['fecha_ingreso']) ?></td>
                     <td><?= e($exp['tipo_persona'] === 'JURIDICA' ? $exp['razon_social'] : $exp['nombres'] . ' ' . $exp['apellidos']) ?></td>
-                    <td><?= e($exp['tipo_tramite_nombre']) ?></td>
-                    <td><?= e($exp['asunto']) ?></td>
+                    <td><?= e(expedienteTipoDocumento($exp, true)) ?></td>
+                    <td><?= e(expedienteAsunto($exp)) ?></td>
                     <td><?= e($exp['oficina_actual_sigla']) ?></td>
                     <td><?= e($exp['estado_nombre']) ?></td>
                 </tr>
